@@ -1,0 +1,86 @@
+# Runbook: moving the experiment to another computer
+
+This repository does not contain datasets or generated results. Use a Linux
+host with Python 3.10+; a CUDA-capable GPU is strongly recommended for a full
+run because the recorded SSF schedule uses 200 bootstrap epochs and 180 epochs
+per update.
+
+## 1. Clone and install
+
+```bash
+git clone git@github.com:Jlg1061/ml-620-jlg1061-finalproject.git
+cd ml-620-jlg1061-finalproject
+python3 -m venv .venv
+.venv/bin/pip install --upgrade pip
+.venv/bin/pip install -r requirements.txt
+make test
+```
+
+If GPU acceleration is required, install the PyTorch build appropriate for the
+host's CUDA driver before running the experiment, then rerun
+`.venv/bin/pip install -r requirements.txt` for the remaining packages.
+
+## 2. Obtain the CICIDS2017 input
+
+Download the corrected timestamped `CICIDS2017_improved.zip` release from the
+[project dataset audit](cicids2017-experiment.md), verify its SHA-256, and
+extract it to this ignored layout:
+
+```text
+data/cicids2017/engelen2022/
+├── CICIDS2017_improved.zip
+└── extracted/
+    ├── monday.csv
+    ├── tuesday.csv
+    ├── wednesday.csv
+    ├── thursday.csv
+    └── friday.csv
+```
+
+Run the data checks and regenerate the stream summary:
+
+```bash
+.venv/bin/python scripts/audit_cicids2017.py \
+  data/cicids2017/engelen2022/extracted \
+  --archive data/cicids2017/engelen2022/CICIDS2017_improved.zip \
+  --output results/cicids2017/audit.json
+
+.venv/bin/python scripts/build_cicids2017_stream.py \
+  data/cicids2017/engelen2022/extracted \
+  --audit-csv docs/cicids2017-chunk-audit.csv \
+  --summary-json results/cicids2017/stream-summary.json
+```
+
+The audit must confirm the documented file checksums, 2,099,976 total rows,
+and valid UTC timestamps. Do not use an untimestamped `MachineLearningCSV`
+distribution or infer chronology from CSV row order.
+
+## 3. Validate before a full run
+
+```bash
+make smoke
+```
+
+Inspect `results/cicids2017/smoke/` for predictions, label ledgers, update
+logs, metrics, and saved preprocessors. Smoke settings are deliberately
+smaller and are not final results.
+
+## 4. Launch the core milestone
+
+Run the complete 1%-budget, seed-42 methods separately, retaining each
+generated directory:
+
+```bash
+.venv/bin/python -m src.run --mode chronological --method static --budget 0.01 --seed 42
+.venv/bin/python -m src.run --mode chronological --method experience_replay --budget 0.01 --seed 42
+.venv/bin/python -m src.run --mode chronological --method ssf --budget 0.01 --seed 42
+```
+
+Each directory under `results/cicids2017/chronological/` captures the frozen
+config and manifest, run state/runtime, pre-update predictions, label usage,
+updates, metrics, and preprocessing state. Do not expand to other budgets or
+seeds until these three runs complete and their artifacts are checked.
+
+For the paper reproduction, use the separately cloned, unmodified authors'
+repository and `scripts/run_author_ssf.sh`; its pinned revision, data hashes,
+and license limitation are in [the SSF source record](references/ssf.md).

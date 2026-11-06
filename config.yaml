@@ -1,0 +1,127 @@
+# Initial experiment plan. Refine these values as the reproduction environment
+# and published SSF implementation are integrated.
+seed: 42
+seeds: [42, 43, 44, 45, 46]
+
+data:
+  dataset: cicids2017_engelen2022
+  root: data/cicids2017/engelen2022/extracted
+  archive_sha256: 97fdb91d339e2d8cf5627f981b831e5e7e400b981c58181c451a38fd03c48883
+  files: [monday.csv, tuesday.csv, wednesday.csv, thursday.csv, friday.csv]
+  split: chronological       # chronological | stratified; row order is never used
+  timestamp:
+    source_column: Timestamp
+    format: "%Y-%m-%d %H:%M:%S.%f"
+    timezone: UTC
+    order_by: [timestamp_utc, source_file, original_row_order]
+  stream:
+    chunk_size: 20000
+    within_day_only: true
+    retain_smaller_end_of_day_chunk: true
+  bootstrap:
+    rule: first_full_chunk_with_at_least_100_attacks
+    starts_at: monday.csv
+    labeled_calibration_only: true
+    separate_from_incoming_label_budgets: true
+  target: Label
+  binary_labels: true
+  benign_label: BENIGN
+  attempted_labels_are_attacks: true
+
+features:
+  # Common contract for every method. These columns are capture IDs, schedule
+  # cues, labels, or label-derived metadata—not predictive features.
+  exclude: [id, Flow ID, Src IP, Src Port, Dst IP, Dst Port, Timestamp, Label, Attempted Category]
+  retained_count: 82
+  observation_point: completed_flow
+
+experiment:
+  methods: [static, experience_replay, ssf]
+  label_budgets: [0.001, 0.01, 0.05]
+  label_budget_policy:
+    allocation: floor(fractional_carry + budget_rate * chunk_size)
+    carry: fractional_only
+    unused_whole_labels: expire_at_chunk_end
+    static_post_bootstrap_manual_labels: 0
+    artifact: label_usage.jsonl
+
+protocol:
+  order: test_then_update
+  label_delay: one_chunk
+  save_predictions_and_scores_before_selection: true
+  selection_must_not_access_hidden_chunk_labels: true
+  metric_labels_are_isolated_from_training_and_selection: true
+
+reproduction:
+  # SSF's published NSL-KDD and UNSW-NB15 setup, not the CICIDS2017 bootstrap.
+  initial_labeled_training_fraction: 0.20
+
+preprocessing:
+  fit_scope: labeled_bootstrap_prefix_only
+  updates_after_bootstrap: disabled
+  standardize: true
+  numeric_imputation: median
+  categorical_imputation: most_frequent
+  categorical_encoding: one_hot_ignore_unknown
+  feature_selection: none
+  non_finite: replace_with_missing_then_bootstrap_fitted_impute
+  artifact: preprocessor.joblib
+
+model:
+  # Authors' UNSW-style dynamic encoder/decoder/classifier, adapted from 196
+  # inputs to CICIDS2017's common 82-feature contract.
+  name: ssf_compatible_autoencoder_classifier
+  architecture: [82, 32, 16, 32, 82, 1]
+  prediction_threshold: 0.5
+  optimizer: {name: SGD, learning_rate: 0.001}
+  training:
+    batch_size: 128
+    bootstrap_epochs: 200
+    update_epochs: 180
+    infonce_temperature: 0.02
+    lwf_lambda: 0.5
+    new_sample_weight: 60
+    hyperparameter_source: SSF_UNSW_configuration
+    final_evaluation_tuning: prohibited
+  memory:
+    capacity: bootstrap_prefix_size
+    replay:
+      sampling: uniform_without_replacement
+      sample_size: 4096
+      replacement: FIFO
+  ssf:
+    drift_test: two_sample_KS
+    drift_p_value: 0.05
+    histogram_bins: 10
+    mask_optimization_steps: 100
+    old_mask_learning_rate: 24
+    new_mask_learning_rate: 50
+    representative_threshold: 0.5
+
+random_reference:
+  method: static
+  split: stratified_random
+  split_seed: 42
+  train_size: chronological_bootstrap_size
+  test_size: remaining_observations
+  preprocessing_fit_scope: random_training_partition_only
+  interpretation: descriptive_potentially_optimistic
+
+smoke_test:
+  enabled: true
+  chunks: [tue-002, tue-003, tue-004, tue-005]
+  # A deterministic tail is used only to make CPU smoke testing practical;
+  # production runs use the full labeled bootstrap as model memory.
+  bootstrap_tail_rows: 4096
+  bootstrap_epochs: 1
+  update_epochs: 1
+  max_training_examples: 512
+  mask_optimization_steps: 1
+
+evaluation:
+  metrics: [precision, recall, f1, false_negative_rate, pr_auc]
+  per_chunk: true
+
+output:
+  dir: results
+

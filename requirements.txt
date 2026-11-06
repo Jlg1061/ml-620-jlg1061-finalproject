@@ -1,0 +1,11 @@
+# Core experiment and testing dependencies. Versions will be locked once the
+# reproduced SSF environment and dataset loaders are finalized.
+numpy
+pandas
+scikit-learn
+matplotlib
+pyyaml
+pytest
+# Shared SSF-compatible encoder/decoder/classifier (CPU is sufficient for smoke tests).
+torch>=1.13
+
