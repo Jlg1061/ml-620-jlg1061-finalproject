@@ -1,0 +1,109 @@
+chunk_index,chunk_id,source_file,source_file_index,day,sequence_within_day,start_utc,end_utc,row_count,benign_count,attack_count,attack_family_counts,raw_attack_label_counts,is_bootstrap,protocol_role
+0,mon-000,monday.csv,0,monday,0,2017-07-03T11:55:58.598308+00:00,2017-07-03T12:28:04.531380+00:00,20000,20000,0,{},{},True,bootstrap
+1,mon-001,monday.csv,0,monday,1,2017-07-03T12:28:04.531654+00:00,2017-07-03T12:47:19.739107+00:00,20000,20000,0,{},{},True,bootstrap
+2,mon-002,monday.csv,0,monday,2,2017-07-03T12:47:19.780760+00:00,2017-07-03T13:01:11.787276+00:00,20000,20000,0,{},{},True,bootstrap
+3,mon-003,monday.csv,0,monday,3,2017-07-03T13:01:11.807813+00:00,2017-07-03T13:22:03.193243+00:00,20000,20000,0,{},{},True,bootstrap
+4,mon-004,monday.csv,0,monday,4,2017-07-03T13:22:04.014543+00:00,2017-07-03T13:41:09.256653+00:00,20000,20000,0,{},{},True,bootstrap
+5,mon-005,monday.csv,0,monday,5,2017-07-03T13:41:09.256829+00:00,2017-07-03T14:03:43.627431+00:00,20000,20000,0,{},{},True,bootstrap
+6,mon-006,monday.csv,0,monday,6,2017-07-03T14:03:43.628268+00:00,2017-07-03T14:24:07.602394+00:00,20000,20000,0,{},{},True,bootstrap
+7,mon-007,monday.csv,0,monday,7,2017-07-03T14:24:07.605016+00:00,2017-07-03T14:46:13.962607+00:00,20000,20000,0,{},{},True,bootstrap
+8,mon-008,monday.csv,0,monday,8,2017-07-03T14:46:13.962693+00:00,2017-07-03T15:09:24.656789+00:00,20000,20000,0,{},{},True,bootstrap
+9,mon-009,monday.csv,0,monday,9,2017-07-03T15:09:24.656955+00:00,2017-07-03T15:46:13.774082+00:00,20000,20000,0,{},{},True,bootstrap
+10,mon-010,monday.csv,0,monday,10,2017-07-03T15:46:13.774297+00:00,2017-07-03T16:27:19.518902+00:00,20000,20000,0,{},{},True,bootstrap
+11,mon-011,monday.csv,0,monday,11,2017-07-03T16:27:19.519060+00:00,2017-07-03T16:49:53.343586+00:00,20000,20000,0,{},{},True,bootstrap
+12,mon-012,monday.csv,0,monday,12,2017-07-03T16:49:53.344508+00:00,2017-07-03T17:14:12.792617+00:00,20000,20000,0,{},{},True,bootstrap
+13,mon-013,monday.csv,0,monday,13,2017-07-03T17:14:12.802814+00:00,2017-07-03T17:51:04.973789+00:00,20000,20000,0,{},{},True,bootstrap
+14,mon-014,monday.csv,0,monday,14,2017-07-03T17:51:04.973793+00:00,2017-07-03T18:20:21.756159+00:00,20000,20000,0,{},{},True,bootstrap
+15,mon-015,monday.csv,0,monday,15,2017-07-03T18:20:21.759279+00:00,2017-07-03T18:57:25.065895+00:00,20000,20000,0,{},{},True,bootstrap
+16,mon-016,monday.csv,0,monday,16,2017-07-03T18:57:25.067214+00:00,2017-07-03T19:26:10.582569+00:00,20000,20000,0,{},{},True,bootstrap
+17,mon-017,monday.csv,0,monday,17,2017-07-03T19:26:11.048447+00:00,2017-07-03T19:48:11.593772+00:00,20000,20000,0,{},{},True,bootstrap
+18,mon-018,monday.csv,0,monday,18,2017-07-03T19:48:11.593944+00:00,2017-07-03T20:01:34.352593+00:00,11624,11624,0,{},{},True,bootstrap
+19,tue-000,tuesday.csv,1,tuesday,0,2017-07-04T11:53:44.398274+00:00,2017-07-04T12:18:53.707159+00:00,20000,19999,1,"{""FTP-Patator"": 1}","{""FTP-Patator - Attempted"": 1}",True,bootstrap
+20,tue-001,tuesday.csv,1,tuesday,1,2017-07-04T12:18:53.796579+00:00,2017-07-04T12:37:07.706013+00:00,20000,18843,1157,"{""FTP-Patator"": 1157}","{""FTP-Patator"": 1146, ""FTP-Patator - Attempted"": 11}",True,bootstrap
+21,tue-002,tuesday.csv,1,tuesday,2,2017-07-04T12:37:07.768109+00:00,2017-07-04T12:53:10.401524+00:00,20000,18942,1058,"{""FTP-Patator"": 1058}","{""FTP-Patator"": 1058}",False,test_then_update
+22,tue-003,tuesday.csv,1,tuesday,3,2017-07-04T12:53:10.570399+00:00,2017-07-04T13:12:02.446859+00:00,20000,18776,1224,"{""FTP-Patator"": 1224}","{""FTP-Patator"": 1224}",False,test_then_update
+23,tue-004,tuesday.csv,1,tuesday,4,2017-07-04T13:12:02.446973+00:00,2017-07-04T13:45:23.013864+00:00,20000,19456,544,"{""FTP-Patator"": 544}","{""FTP-Patator"": 544}",False,test_then_update
+24,tue-005,tuesday.csv,1,tuesday,5,2017-07-04T13:45:23.013979+00:00,2017-07-04T14:08:27.727839+00:00,20000,20000,0,{},{},False,test_then_update
+25,tue-006,tuesday.csv,1,tuesday,6,2017-07-04T14:08:27.728461+00:00,2017-07-04T14:41:52.684457+00:00,20000,20000,0,{},{},False,test_then_update
+26,tue-007,tuesday.csv,1,tuesday,7,2017-07-04T14:41:52.684639+00:00,2017-07-04T15:40:46.812239+00:00,20000,20000,0,{},{},False,test_then_update
+27,tue-008,tuesday.csv,1,tuesday,8,2017-07-04T15:40:46.812475+00:00,2017-07-04T16:39:13.936337+00:00,20000,20000,0,{},{},False,test_then_update
+28,tue-009,tuesday.csv,1,tuesday,9,2017-07-04T16:39:13.936341+00:00,2017-07-04T17:14:15.477627+00:00,20000,19748,252,"{""SSH-Patator"": 252}","{""SSH-Patator"": 252}",False,test_then_update
+29,tue-010,tuesday.csv,1,tuesday,10,2017-07-04T17:14:15.478321+00:00,2017-07-04T17:33:08.418426+00:00,20000,19101,899,"{""SSH-Patator"": 899}","{""SSH-Patator"": 898, ""SSH-Patator - Attempted"": 1}",False,test_then_update
+30,tue-011,tuesday.csv,1,tuesday,11,2017-07-04T17:33:08.419387+00:00,2017-07-04T17:58:51.383720+00:00,20000,18743,1257,"{""SSH-Patator"": 1257}","{""SSH-Patator"": 1255, ""SSH-Patator - Attempted"": 2}",False,test_then_update
+31,tue-012,tuesday.csv,1,tuesday,12,2017-07-04T17:58:51.384759+00:00,2017-07-04T18:26:45.529279+00:00,20000,19421,579,"{""SSH-Patator"": 579}","{""SSH-Patator"": 555, ""SSH-Patator - Attempted"": 24}",False,test_then_update
+32,tue-013,tuesday.csv,1,tuesday,13,2017-07-04T18:26:45.531120+00:00,2017-07-04T19:10:59.038350+00:00,20000,19999,1,"{""SSH-Patator"": 1}","{""SSH-Patator"": 1}",False,test_then_update
+33,tue-014,tuesday.csv,1,tuesday,14,2017-07-04T19:10:59.038839+00:00,2017-07-04T19:30:35.784929+00:00,20000,20000,0,{},{},False,test_then_update
+34,tue-015,tuesday.csv,1,tuesday,15,2017-07-04T19:30:35.784986+00:00,2017-07-04T19:55:42.393461+00:00,20000,20000,0,{},{},False,test_then_update
+35,tue-016,tuesday.csv,1,tuesday,16,2017-07-04T19:55:42.393465+00:00,2017-07-04T20:00:30.041663+00:00,2078,2078,0,{},{},False,test_then_update
+36,wed-000,wednesday.csv,2,wednesday,0,2017-07-05T11:42:42.084372+00:00,2017-07-05T12:14:29.776573+00:00,20000,20000,0,{},{},False,test_then_update
+37,wed-001,wednesday.csv,2,wednesday,1,2017-07-05T12:14:30.228870+00:00,2017-07-05T12:46:27.795216+00:00,20000,20000,0,{},{},False,test_then_update
+38,wed-002,wednesday.csv,2,wednesday,2,2017-07-05T12:46:27.795352+00:00,2017-07-05T13:05:24.973345+00:00,20000,15584,4416,"{""DoS Slowloris"": 4416}","{""DoS Slowloris"": 2958, ""DoS Slowloris - Attempted"": 1458}",False,test_then_update
+39,wed-003,wednesday.csv,2,wednesday,3,2017-07-05T13:05:25.056575+00:00,2017-07-05T13:25:10.452940+00:00,20000,16275,3725,"{""DoS Slowhttptest"": 2435, ""DoS Slowloris"": 1290}","{""DoS Slowhttptest"": 1107, ""DoS Slowhttptest - Attempted"": 1328, ""DoS Slowloris"": 901, ""DoS Slowloris - Attempted"": 389}",False,test_then_update
+40,wed-004,wednesday.csv,2,wednesday,4,2017-07-05T13:25:10.453199+00:00,2017-07-05T13:43:24.910207+00:00,20000,15266,4734,"{""DoS Hulk"": 2061, ""DoS Slowhttptest"": 2673}","{""DoS Hulk"": 2061, ""DoS Slowhttptest"": 633, ""DoS Slowhttptest - Attempted"": 2040}",False,test_then_update
+41,wed-005,wednesday.csv,2,wednesday,5,2017-07-05T13:43:24.911201+00:00,2017-07-05T13:45:37.094481+00:00,20000,1191,18809,"{""DoS Hulk"": 18809}","{""DoS Hulk"": 18802, ""DoS Hulk - Attempted"": 7}",False,test_then_update
+42,wed-006,wednesday.csv,2,wednesday,6,2017-07-05T13:45:37.095464+00:00,2017-07-05T13:47:34.828137+00:00,20000,1318,18682,"{""DoS Hulk"": 18682}","{""DoS Hulk"": 18677, ""DoS Hulk - Attempted"": 5}",False,test_then_update
+43,wed-007,wednesday.csv,2,wednesday,7,2017-07-05T13:47:34.829145+00:00,2017-07-05T13:49:47.480396+00:00,20000,416,19584,"{""DoS Hulk"": 19584}","{""DoS Hulk"": 19582, ""DoS Hulk - Attempted"": 2}",False,test_then_update
+44,wed-008,wednesday.csv,2,wednesday,8,2017-07-05T13:49:47.480396+00:00,2017-07-05T13:51:44.889070+00:00,20000,1654,18346,"{""DoS Hulk"": 18346}","{""DoS Hulk"": 18341, ""DoS Hulk - Attempted"": 5}",False,test_then_update
+45,wed-009,wednesday.csv,2,wednesday,9,2017-07-05T13:51:44.890025+00:00,2017-07-05T13:53:56.632400+00:00,20000,1561,18439,"{""DoS Hulk"": 18439}","{""DoS Hulk"": 18437, ""DoS Hulk - Attempted"": 2}",False,test_then_update
+46,wed-010,wednesday.csv,2,wednesday,10,2017-07-05T13:53:56.632453+00:00,2017-07-05T13:55:55.805964+00:00,20000,650,19350,"{""DoS Hulk"": 19350}","{""DoS Hulk"": 19346, ""DoS Hulk - Attempted"": 4}",False,test_then_update
+47,wed-011,wednesday.csv,2,wednesday,11,2017-07-05T13:55:55.806973+00:00,2017-07-05T13:57:52.540661+00:00,20000,2609,17391,"{""DoS Hulk"": 17391}","{""DoS Hulk"": 17385, ""DoS Hulk - Attempted"": 6}",False,test_then_update
+48,wed-012,wednesday.csv,2,wednesday,12,2017-07-05T13:57:52.540680+00:00,2017-07-05T13:59:56.465252+00:00,20000,1625,18375,"{""DoS Hulk"": 18375}","{""DoS Hulk"": 18374, ""DoS Hulk - Attempted"": 1}",False,test_then_update
+49,wed-013,wednesday.csv,2,wednesday,13,2017-07-05T13:59:56.487619+00:00,2017-07-05T14:12:29.315530+00:00,20000,9536,10464,"{""DoS GoldenEye"": 2452, ""DoS Hulk"": 8012}","{""DoS GoldenEye"": 2372, ""DoS GoldenEye - Attempted"": 80, ""DoS Hulk"": 7463, ""DoS Hulk - Attempted"": 549}",False,test_then_update
+50,wed-014,wednesday.csv,2,wednesday,14,2017-07-05T14:12:29.317047+00:00,2017-07-05T14:42:51.445585+00:00,20000,14805,5195,"{""DoS GoldenEye"": 5195}","{""DoS GoldenEye"": 5195}",False,test_then_update
+51,wed-015,wednesday.csv,2,wednesday,15,2017-07-05T14:42:51.445647+00:00,2017-07-05T15:14:29.291065+00:00,20000,20000,0,{},{},False,test_then_update
+52,wed-016,wednesday.csv,2,wednesday,16,2017-07-05T15:14:29.294052+00:00,2017-07-05T16:17:46.291054+00:00,20000,20000,0,{},{},False,test_then_update
+53,wed-017,wednesday.csv,2,wednesday,17,2017-07-05T16:17:46.291165+00:00,2017-07-05T16:50:42.865791+00:00,20000,20000,0,{},{},False,test_then_update
+54,wed-018,wednesday.csv,2,wednesday,18,2017-07-05T16:50:42.866682+00:00,2017-07-05T17:17:43.888599+00:00,20000,20000,0,{},{},False,test_then_update
+55,wed-019,wednesday.csv,2,wednesday,19,2017-07-05T17:17:43.888649+00:00,2017-07-05T17:36:30.521073+00:00,20000,20000,0,{},{},False,test_then_update
+56,wed-020,wednesday.csv,2,wednesday,20,2017-07-05T17:36:30.521163+00:00,2017-07-05T18:09:29.939062+00:00,20000,20000,0,{},{},False,test_then_update
+57,wed-021,wednesday.csv,2,wednesday,21,2017-07-05T18:09:29.939709+00:00,2017-07-05T18:21:51.405918+00:00,20000,19995,5,"{""Heartbleed"": 5}","{""Heartbleed"": 5}",False,test_then_update
+58,wed-022,wednesday.csv,2,wednesday,22,2017-07-05T18:21:51.406016+00:00,2017-07-05T18:57:35.714596+00:00,20000,19994,6,"{""Heartbleed"": 6}","{""Heartbleed"": 6}",False,test_then_update
+59,wed-023,wednesday.csv,2,wednesday,23,2017-07-05T18:57:35.729445+00:00,2017-07-05T19:34:27.901874+00:00,20000,20000,0,{},{},False,test_then_update
+60,wed-024,wednesday.csv,2,wednesday,24,2017-07-05T19:34:27.923785+00:00,2017-07-05T20:10:14.557249+00:00,16641,16641,0,{},{},False,test_then_update
+61,thu-000,thursday.csv,3,thursday,0,2017-07-06T11:59:00.490140+00:00,2017-07-06T12:29:10.306502+00:00,20000,19725,275,"{""Web Attack - Brute Force"": 275}","{""Web Attack - Brute Force"": 16, ""Web Attack - Brute Force - Attempted"": 259}",False,test_then_update
+62,thu-001,thursday.csv,3,thursday,1,2017-07-06T12:29:10.306594+00:00,2017-07-06T12:51:28.561052+00:00,20000,19219,781,"{""Web Attack - Brute Force"": 781}","{""Web Attack - Brute Force"": 41, ""Web Attack - Brute Force - Attempted"": 740}",False,test_then_update
+63,thu-002,thursday.csv,3,thursday,2,2017-07-06T12:51:28.622267+00:00,2017-07-06T13:26:42.223242+00:00,20000,19317,683,"{""Web Attack - Brute Force"": 309, ""Web Attack - XSS"": 374}","{""Web Attack - Brute Force"": 16, ""Web Attack - Brute Force - Attempted"": 293, ""Web Attack - XSS"": 10, ""Web Attack - XSS - Attempted"": 364}",False,test_then_update
+64,thu-003,thursday.csv,3,thursday,3,2017-07-06T13:26:43.507258+00:00,2017-07-06T13:58:01.440177+00:00,20000,19683,317,"{""Web Attack - SQL Injection"": 18, ""Web Attack - XSS"": 299}","{""Web Attack - SQL Injection"": 13, ""Web Attack - SQL Injection - Attempted"": 5, ""Web Attack - XSS"": 8, ""Web Attack - XSS - Attempted"": 291}",False,test_then_update
+65,thu-004,thursday.csv,3,thursday,4,2017-07-06T13:58:01.440411+00:00,2017-07-06T14:44:47.463568+00:00,20000,20000,0,{},{},False,test_then_update
+66,thu-005,thursday.csv,3,thursday,5,2017-07-06T14:44:47.463686+00:00,2017-07-06T15:17:36.886069+00:00,20000,20000,0,{},{},False,test_then_update
+67,thu-006,thursday.csv,3,thursday,6,2017-07-06T15:17:36.886104+00:00,2017-07-06T16:24:09.795334+00:00,20000,20000,0,{},{},False,test_then_update
+68,thu-007,thursday.csv,3,thursday,7,2017-07-06T16:24:09.795489+00:00,2017-07-06T16:54:55.030463+00:00,20000,20000,0,{},{},False,test_then_update
+69,thu-008,thursday.csv,3,thursday,8,2017-07-06T16:54:55.030711+00:00,2017-07-06T17:24:52.822854+00:00,20000,19041,959,"{""Infiltration"": 4, ""Infiltration - Portscan"": 955}","{""Infiltration"": 1, ""Infiltration - Attempted"": 3, ""Infiltration - Portscan"": 955}",False,test_then_update
+70,thu-009,thursday.csv,3,thursday,9,2017-07-06T17:24:52.822939+00:00,2017-07-06T17:52:32.010307+00:00,20000,17951,2049,"{""Infiltration"": 30, ""Infiltration - Portscan"": 2019}","{""Infiltration"": 14, ""Infiltration - Attempted"": 16, ""Infiltration - Portscan"": 2019}",False,test_then_update
+71,thu-010,thursday.csv,3,thursday,10,2017-07-06T17:52:34.247142+00:00,2017-07-06T18:08:55.790302+00:00,20000,15509,4491,"{""Infiltration"": 31, ""Infiltration - Portscan"": 4460}","{""Infiltration"": 6, ""Infiltration - Attempted"": 25, ""Infiltration - Portscan"": 4460}",False,test_then_update
+72,thu-011,thursday.csv,3,thursday,11,2017-07-06T18:08:55.790350+00:00,2017-07-06T18:16:46.534835+00:00,20000,4744,15256,"{""Infiltration"": 4, ""Infiltration - Portscan"": 15252}","{""Infiltration"": 4, ""Infiltration - Portscan"": 15252}",False,test_then_update
+73,thu-012,thursday.csv,3,thursday,12,2017-07-06T18:16:47.142912+00:00,2017-07-06T18:23:56.599895+00:00,20000,7553,12447,"{""Infiltration"": 3, ""Infiltration - Portscan"": 12444}","{""Infiltration"": 3, ""Infiltration - Portscan"": 12444}",False,test_then_update
+74,thu-013,thursday.csv,3,thursday,13,2017-07-06T18:23:56.599947+00:00,2017-07-06T18:32:16.101729+00:00,20000,6482,13518,"{""Infiltration"": 3, ""Infiltration - Portscan"": 13515}","{""Infiltration"": 3, ""Infiltration - Portscan"": 13515}",False,test_then_update
+75,thu-014,thursday.csv,3,thursday,14,2017-07-06T18:32:16.101730+00:00,2017-07-06T18:39:35.173830+00:00,20000,5784,14216,"{""Infiltration"": 3, ""Infiltration - Portscan"": 14213}","{""Infiltration"": 3, ""Infiltration - Portscan"": 14213}",False,test_then_update
+76,thu-015,thursday.csv,3,thursday,15,2017-07-06T18:39:35.173872+00:00,2017-07-06T18:51:52.281683+00:00,20000,11089,8911,"{""Infiltration"": 2, ""Infiltration - Portscan"": 8909}","{""Infiltration"": 2, ""Infiltration - Portscan"": 8909}",False,test_then_update
+77,thu-016,thursday.csv,3,thursday,16,2017-07-06T18:51:52.281743+00:00,2017-07-06T19:31:39.611653+00:00,20000,20000,0,{},{},False,test_then_update
+78,thu-017,thursday.csv,3,thursday,17,2017-07-06T19:31:39.611818+00:00,2017-07-06T19:58:38.523774+00:00,20000,20000,0,{},{},False,test_then_update
+79,thu-018,thursday.csv,3,thursday,18,2017-07-06T19:58:38.524389+00:00,2017-07-06T20:04:36.513760+00:00,2076,2075,1,"{""Infiltration"": 1}","{""Infiltration - Attempted"": 1}",False,test_then_update
+80,fri-000,friday.csv,4,friday,0,2017-07-07T11:59:50.315195+00:00,2017-07-07T12:37:40.318153+00:00,20000,20000,0,{},{},False,test_then_update
+81,fri-001,friday.csv,4,friday,1,2017-07-07T12:37:40.318157+00:00,2017-07-07T13:02:39.681548+00:00,20000,20000,0,{},{},False,test_then_update
+82,fri-002,friday.csv,4,friday,2,2017-07-07T13:02:39.682036+00:00,2017-07-07T13:21:39.024402+00:00,20000,19938,62,"{""Botnet"": 62}","{""Botnet"": 62}",False,test_then_update
+83,fri-003,friday.csv,4,friday,3,2017-07-07T13:21:39.027193+00:00,2017-07-07T13:36:33.599678+00:00,20000,19769,231,"{""Botnet"": 231}","{""Botnet"": 231}",False,test_then_update
+84,fri-004,friday.csv,4,friday,4,2017-07-07T13:36:33.599736+00:00,2017-07-07T14:10:48.127594+00:00,20000,19452,548,"{""Botnet"": 548}","{""Botnet"": 443, ""Botnet - Attempted"": 105}",False,test_then_update
+85,fri-005,friday.csv,4,friday,5,2017-07-07T14:10:48.127689+00:00,2017-07-07T14:36:46.141075+00:00,20000,19685,315,"{""Botnet"": 315}","{""Botnet - Attempted"": 315}",False,test_then_update
+86,fri-006,friday.csv,4,friday,6,2017-07-07T14:36:46.146039+00:00,2017-07-07T15:15:55.557091+00:00,20000,19502,498,"{""Botnet"": 498}","{""Botnet - Attempted"": 498}",False,test_then_update
+87,fri-007,friday.csv,4,friday,7,2017-07-07T15:15:55.585372+00:00,2017-07-07T16:35:22.291158+00:00,20000,19007,993,"{""Botnet"": 993}","{""Botnet - Attempted"": 993}",False,test_then_update
+88,fri-008,friday.csv,4,friday,8,2017-07-07T16:35:22.291312+00:00,2017-07-07T17:04:35.512961+00:00,20000,19417,583,"{""Botnet"": 357, ""Portscan"": 226}","{""Botnet - Attempted"": 357, ""Portscan"": 226}",False,test_then_update
+89,fri-009,friday.csv,4,friday,9,2017-07-07T17:04:35.513041+00:00,2017-07-07T17:30:37.948375+00:00,20000,19552,448,"{""Botnet"": 330, ""Portscan"": 118}","{""Botnet - Attempted"": 330, ""Portscan"": 118}",False,test_then_update
+90,fri-010,friday.csv,4,friday,10,2017-07-07T17:30:37.956882+00:00,2017-07-07T17:51:55.088524+00:00,20000,12287,7713,"{""Botnet"": 258, ""Portscan"": 7455}","{""Botnet - Attempted"": 258, ""Portscan"": 7455}",False,test_then_update
+91,fri-011,friday.csv,4,friday,11,2017-07-07T17:51:55.088527+00:00,2017-07-07T17:52:22.523526+00:00,20000,142,19858,"{""Botnet"": 11, ""Portscan"": 19847}","{""Botnet - Attempted"": 11, ""Portscan"": 19847}",False,test_then_update
+92,fri-012,friday.csv,4,friday,12,2017-07-07T17:52:22.523546+00:00,2017-07-07T17:52:49.957117+00:00,20000,142,19858,"{""Botnet"": 10, ""Portscan"": 19848}","{""Botnet - Attempted"": 10, ""Portscan"": 19848}",False,test_then_update
+93,fri-013,friday.csv,4,friday,13,2017-07-07T17:52:49.957168+00:00,2017-07-07T17:54:24.392985+00:00,20000,1260,18740,"{""Botnet"": 21, ""Portscan"": 18719}","{""Botnet - Attempted"": 21, ""Portscan"": 18719}",False,test_then_update
+94,fri-014,friday.csv,4,friday,14,2017-07-07T17:54:24.393047+00:00,2017-07-07T17:54:50.660903+00:00,20000,401,19599,"{""Portscan"": 19599}","{""Portscan"": 19599}",False,test_then_update
+95,fri-015,friday.csv,4,friday,15,2017-07-07T17:54:50.660950+00:00,2017-07-07T17:55:16.909417+00:00,20000,396,19604,"{""Portscan"": 19604}","{""Portscan"": 19604}",False,test_then_update
+96,fri-016,friday.csv,4,friday,16,2017-07-07T17:55:16.909423+00:00,2017-07-07T17:55:41.930010+00:00,20000,335,19665,"{""Botnet"": 6, ""Portscan"": 19659}","{""Botnet - Attempted"": 6, ""Portscan"": 19659}",False,test_then_update
+97,fri-017,friday.csv,4,friday,17,2017-07-07T17:55:41.930033+00:00,2017-07-07T18:05:29.971106+00:00,20000,5958,14042,"{""Botnet"": 120, ""Portscan"": 13922}","{""Botnet - Attempted"": 120, ""Portscan"": 13922}",False,test_then_update
+98,fri-018,friday.csv,4,friday,18,2017-07-07T18:05:29.974707+00:00,2017-07-07T18:14:48.902666+00:00,20000,8825,11175,"{""Botnet"": 126, ""Portscan"": 11049}","{""Botnet - Attempted"": 126, ""Portscan"": 11049}",False,test_then_update
+99,fri-019,friday.csv,4,friday,19,2017-07-07T18:14:48.903161+00:00,2017-07-07T18:28:57.500355+00:00,20000,10812,9188,"{""Botnet"": 168, ""Portscan"": 9020}","{""Botnet - Attempted"": 168, ""Portscan"": 9020}",False,test_then_update
+100,fri-020,friday.csv,4,friday,20,2017-07-07T18:28:57.591247+00:00,2017-07-07T18:57:18.570322+00:00,20000,16802,3198,"{""Botnet"": 357, ""DDoS"": 2841}","{""Botnet - Attempted"": 357, ""DDoS"": 2841}",False,test_then_update
+101,fri-021,friday.csv,4,friday,21,2017-07-07T18:57:18.570325+00:00,2017-07-07T19:00:44.194500+00:00,20000,3365,16635,"{""Botnet"": 42, ""DDoS"": 16593}","{""Botnet - Attempted"": 42, ""DDoS"": 16593}",False,test_then_update
+102,fri-022,friday.csv,4,friday,22,2017-07-07T19:00:44.194549+00:00,2017-07-07T19:04:27.394567+00:00,20000,1855,18145,"{""Botnet"": 42, ""DDoS"": 18103}","{""Botnet - Attempted"": 42, ""DDoS"": 18103}",False,test_then_update
+103,fri-023,friday.csv,4,friday,23,2017-07-07T19:04:27.394591+00:00,2017-07-07T19:08:06.685923+00:00,20000,1973,18027,"{""Botnet"": 48, ""DDoS"": 17979}","{""Botnet - Attempted"": 48, ""DDoS"": 17979}",False,test_then_update
+104,fri-024,friday.csv,4,friday,24,2017-07-07T19:08:06.686897+00:00,2017-07-07T19:11:37.299331+00:00,20000,2703,17297,"{""Botnet"": 51, ""DDoS"": 17246}","{""Botnet - Attempted"": 51, ""DDoS"": 17246}",False,test_then_update
+105,fri-025,friday.csv,4,friday,25,2017-07-07T19:11:37.299339+00:00,2017-07-07T19:14:58.106093+00:00,20000,3633,16367,"{""Botnet"": 42, ""DDoS"": 16325}","{""Botnet - Attempted"": 42, ""DDoS"": 16325}",False,test_then_update
+106,fri-026,friday.csv,4,friday,26,2017-07-07T19:14:58.106109+00:00,2017-07-07T19:45:12.338148+00:00,20000,13832,6168,"{""Botnet"": 111, ""DDoS"": 6057}","{""Botnet - Attempted"": 111, ""DDoS"": 6057}",False,test_then_update
+107,fri-027,friday.csv,4,friday,27,2017-07-07T19:45:12.338607+00:00,2017-07-07T20:02:40.977798+00:00,7557,7501,56,"{""Botnet"": 56}","{""Botnet - Attempted"": 56}",False,test_then_update

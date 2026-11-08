@@ -19,6 +19,14 @@ make test
 If GPU acceleration is required, install the PyTorch build appropriate for the
 host's CUDA driver before running the experiment, then rerun
 `.venv/bin/pip install -r requirements.txt` for the remaining packages.
+Pass `--device cuda` to each `src.run` command to actually use the GPU; the
+default is CPU. A requested CUDA device fails fast if PyTorch cannot access it.
+The chronological run status records the chosen device.
+
+On Windows, the equivalent interpreter is `.venv\Scripts\python.exe`. The
+Makefile commands above use Linux paths; invoke Python directly instead. This
+machine's RTX 4070 was validated with Python 3.13 and PyTorch 2.11.0+cu128.
+Check `torch.cuda.is_available()` before launching a GPU run.
 
 ## 2. Obtain the CICIDS2017 input
 
@@ -84,3 +92,20 @@ seeds until these three runs complete and their artifacts are checked.
 For the paper reproduction, use the separately cloned, unmodified authors'
 repository and `scripts/run_author_ssf.sh`; its pinned revision, data hashes,
 and license limitation are in [the SSF source record](references/ssf.md).
+
+### Resuming a checkpointed chronological run
+
+Start a fresh run with `--checkpoint --device cuda`. Checkpoints are committed
+after each bootstrap or SSF update epoch and after each completed chunk.
+The `checkpoint-progress.json` file shows the last committed epoch or chunk.
+After an interruption, rerun the same command with `--resume` (and the same
+`--output-dir`, if supplied). Resume checks the saved configuration, manifest,
+source code, dataset file metadata, software versions, and device; do not change
+these during a run. Checkpoints are local Python/PyTorch files and must only be
+loaded from trusted sources. A checkpoint can be large because it contains the
+full labeled/pseudo-labeled memory. The previous interrupted SSF run has no
+checkpoint and cannot be resumed; its partial predictions are not final results.
+
+SSF selection now selects the actual indices before their labels are released.
+Earlier SSF artifacts produced before this correction should not be compared as
+completed results. Existing static and replay runs are unaffected.

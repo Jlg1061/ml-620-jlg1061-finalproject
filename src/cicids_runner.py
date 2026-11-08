@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import hashlib
+import sys
 import time
 import traceback
 from dataclasses import asdict, dataclass
@@ -13,6 +15,8 @@ from typing import Callable, Iterator, ParamSpec, TypeVar
 
 import numpy as np
 import pandas as pd
+import torch
+import sklearn
 from sklearn.metrics import average_precision_score, f1_score, precision_score, recall_score
 from sklearn.model_selection import train_test_split
 
@@ -44,6 +48,30 @@ def _write_json(path: Path, value: dict[str, object]) -> None:
     path.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 
+def _atomic_torch_save(path: Path, value: object) -> None:
+    temporary = path.with_suffix(".tmp")
+    torch.save(value, temporary)
+    temporary.replace(path)
+
+
+def _checkpoint_signature(data: "CICIDSChronologicalData", method: str, budget: float, seed: int,
+                          settings: TrainingSettings, device: str, chunks: set[str] | None,
+                          tail: int | None, input_fingerprint: dict | None) -> dict:
+    sources = [Path("src/cicids_runner.py"), Path("src/continual.py"), Path("src/models.py"),
+               Path("src/preprocessing.py"), Path("src/label_budget.py"), Path("src/run.py")]
+    return {
+        "version": 1, "method": method, "budget": budget, "seed": seed,
+        "settings": asdict(settings), "device": device, "torch": torch.__version__,
+        "numpy": np.__version__, "pandas": pd.__version__, "sklearn": sklearn.__version__,
+        "python": sys.version, "cuda_device": torch.cuda.get_device_name(0) if device == "cuda" else None,
+        "inputs": input_fingerprint, "chunk_size": data.chunk_size,
+        "features": data.feature_columns, "chunks": sorted(chunks) if chunks else None, "tail": tail,
+        "data": [(day, (data.root / f"{day}.csv").stat().st_size,
+                  (data.root / f"{day}.csv").stat().st_mtime_ns) for day, _ in DAY_FILES],
+        "sources": {str(path): hashlib.sha256(path.read_bytes()).hexdigest() for path in sources},
+    }
+
+
 def record_run_artifacts(function: Callable[P, T]) -> Callable[P, T]:
     """Persist run state even when an expensive experiment fails partway through."""
 
@@ -60,6 +88,7 @@ def record_run_artifacts(function: Callable[P, T]) -> Callable[P, T]:
             "budget_rate": kwargs["budget_rate"],
             "seed": kwargs["seed"],
             "training_settings": asdict(settings),
+            "device": kwargs.get("device", "cpu"),
         }
         _write_json(output_dir / "run-status.json", base)
         try:
@@ -222,6 +251,10 @@ def run_chronological(
     settings: TrainingSettings,
     evaluation_chunk_ids: set[str] | None = None,
     smoke_bootstrap_tail: int | None = None,
+    device: str = "cpu",
+    checkpoint: bool = False,
+    resume: bool = False,
+    input_fingerprint: dict | None = None,
 ) -> dict[str, object]:
     """Execute one delayed-label chronological run and write auditable artifacts."""
     bootstrap = data.bootstrap()
@@ -241,15 +274,84 @@ def run_chronological(
     model = ChronologicalMethod(
         method=method_name, input_dim=bootstrap_values.shape[1], settings=settings, seed=seed,
         memory_capacity=memory_capacity,
+        device=device,
     )
-    model.fit_bootstrap(bootstrap_values, model_bootstrap.labels)
     ledger = LabelBudgetLedger(budget_rate=budget_rate, method=method_name)
     updates: list[dict[str, object]] = []
     metrics: list[dict[str, object]] = []
+    base_path = output_dir / "checkpoint.pt"
+    training_path = output_dir / "training-checkpoint.pt"
+    signature = _checkpoint_signature(data, method_name, budget_rate, seed, settings, device,
+                                      evaluation_chunk_ids, smoke_bootstrap_tail, input_fingerprint) if checkpoint else None
+    if checkpoint and not resume and (base_path.exists() or training_path.exists()):
+        raise FileExistsError("checkpoint already exists; use --resume or a new output directory")
+    if resume and not (base_path.exists() or training_path.exists()):
+        raise FileNotFoundError("no checkpoint found to resume")
+
+    base = torch.load(base_path, map_location="cpu", weights_only=False) if resume and base_path.exists() else None
+    training = torch.load(training_path, map_location="cpu", weights_only=False) if resume and training_path.exists() else None
+    for saved in (base, training):
+        if saved is not None and saved["signature"] != signature:
+            raise ValueError("checkpoint does not match this run's code, data, settings, or environment")
+    if base is not None and training is not None and (training["stage"] == "bootstrap" or training["stage"] in base["completed"]):
+        # A crash can occur after committing the base but before deleting the
+        # now-obsolete in-progress epoch checkpoint.
+        training = None
+
+    def save_base(completed: list[str]) -> None:
+        if not checkpoint:
+            return
+        _atomic_torch_save(base_path, {
+            "signature": signature, "completed": completed, "model": model.model.state_dict(),
+            "memory": model.memory, "numpy_rng": model.rng.bit_generator.state,
+            "torch_rng": torch.get_rng_state(),
+            "cuda_rng": torch.cuda.get_rng_state(model.device) if model.device.type == "cuda" else None,
+            "ledger": ledger, "updates": updates, "metrics": metrics,
+        })
+        training_path.unlink(missing_ok=True)
+        _write_json(output_dir / "checkpoint-progress.json", {"completed_chunks": len(completed), "stage": "between_chunks"})
+
+    def prepare_training(stage: str) -> None:
+        model.resume_training = training["state"] if training is not None and training["stage"] == stage else None
+        if checkpoint:
+            def save_training(state: dict) -> None:
+                _atomic_torch_save(training_path, {"signature": signature, "stage": stage, "state": state})
+                _write_json(output_dir / "checkpoint-progress.json", {"completed_chunks": len(completed), "stage": stage, "epoch": state["epoch"]})
+            model.checkpoint_training = save_training
+
+    completed: list[str] = []
+    if base is None:
+        if training is not None and training["stage"] != "bootstrap":
+            raise ValueError("training checkpoint has no matching completed-chunk checkpoint")
+        prepare_training("bootstrap")
+        model.fit_bootstrap(bootstrap_values, model_bootstrap.labels)
+        save_base(completed)
+        training = None
+    else:
+        completed = base["completed"]
+        model.model.load_state_dict(base["model"])
+        model.memory = base["memory"]
+        model.rng.bit_generator.state = base["numpy_rng"]
+        torch.set_rng_state(base["torch_rng"])
+        if model.device.type == "cuda":
+            torch.cuda.set_rng_state(base["cuda_rng"], model.device)
+        ledger, updates, metrics = base["ledger"], base["updates"], base["metrics"]
     pending_chunks = set(evaluation_chunk_ids) if evaluation_chunk_ids is not None else None
+    if pending_chunks is not None:
+        pending_chunks.difference_update(completed)
+    remaining_completed = list(completed)
     for chunk in data.iter_evaluation():
+        if remaining_completed:
+            if chunk.chunk_id == remaining_completed[0]:
+                remaining_completed.pop(0)
+            elif evaluation_chunk_ids is None:
+                raise ValueError("checkpoint chunk order does not match input stream")
+            continue
         if pending_chunks is not None and chunk.chunk_id not in pending_chunks:
             continue
+        if training is not None and training["stage"] != chunk.chunk_id:
+            raise ValueError("training checkpoint does not match the next chunk")
+        prepare_training(chunk.chunk_id)
         values = preprocessor.transform(chunk.features)
         scores = model.score(values)
         prediction_path = output_dir / "predictions" / f"{chunk.chunk_id}.csv"
@@ -270,12 +372,17 @@ def run_chronological(
         ledger.record_arrivals(manual_requests=len(selected), pseudo_labels=update.pseudo_labels)
         updates.append(update.as_dict())
         metrics.append({"chunk_id": chunk.chunk_id, "rows": len(chunk.labels), **_metrics(chunk.labels, scores, settings.threshold)})
+        completed.append(chunk.chunk_id)
+        save_base(completed)
+        training = None
         if pending_chunks is not None:
             pending_chunks.remove(chunk.chunk_id)
             if not pending_chunks:
                 break
     if pending_chunks:
         raise ValueError(f"requested evaluation chunks were not found: {sorted(pending_chunks)}")
+    if remaining_completed:
+        raise ValueError("checkpoint contains chunks missing from the input stream")
     ledger.write_jsonl(output_dir / "label_usage.jsonl")
     _write_jsonl(output_dir / "updates.jsonl", updates)
     _write_jsonl(output_dir / "metrics.jsonl", metrics)
@@ -291,7 +398,7 @@ def run_chronological(
 
 
 def run_random_static_reference(
-    *, data: CICIDSChronologicalData, seed: int, output_dir: Path, settings: TrainingSettings
+    *, data: CICIDSChronologicalData, seed: int, output_dir: Path, settings: TrainingSettings, device: str = "cpu"
 ) -> dict[str, object]:
     """A descriptive, size-matched random static reference; never a stream method."""
     bootstrap = data.bootstrap()
@@ -305,7 +412,7 @@ def run_random_static_reference(
     preprocessor.save(output_dir / "preprocessor.joblib")
     train_values, test_values = preprocessor.transform(train_features), preprocessor.transform(test_features)
     model = ChronologicalMethod(
-        method="static", input_dim=train_values.shape[1], settings=settings, seed=seed, memory_capacity=len(train_values)
+        method="static", input_dim=train_values.shape[1], settings=settings, seed=seed, memory_capacity=len(train_values), device=device
     )
     model.fit_bootstrap(train_values, all_rows.labels[train_index])
     scores = model.score(test_values)

@@ -1,0 +1,25 @@
+{
+  "budget_rate": 0.01,
+  "device": "cuda",
+  "method": "ssf",
+  "seed": 42,
+  "started_at_utc": "2026-11-08T17:08:11.480504Z",
+  "status": "running",
+  "training_settings": {
+    "batch_size": 128,
+    "bootstrap_epochs": 200,
+    "drift_p_value": 0.05,
+    "learning_rate": 0.001,
+    "lwf_lambda": 0.5,
+    "mask_bins": 10,
+    "mask_steps": 100,
+    "max_training_examples": null,
+    "new_mask_learning_rate": 50,
+    "new_sample_weight": 60,
+    "old_mask_learning_rate": 24,
+    "replay_sample_size": 4096,
+    "temperature": 0.02,
+    "threshold": 0.5,
+    "update_epochs": 180
+  }
+}

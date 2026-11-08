@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 import time
 from dataclasses import asdict, dataclass
+from typing import Callable
 
 import numpy as np
 import torch
@@ -155,6 +156,8 @@ def train_classifier(
     rng: np.random.Generator,
     teacher: SSFCompatibleAutoencoderClassifier | None = None,
     new_mask: np.ndarray | None = None,
+    resume_training: dict | None = None,
+    checkpoint_training: Callable[[dict], None] | None = None,
 ) -> int:
     """Train the shared model using the released SSF loss family."""
     if new_mask is None:
@@ -176,11 +179,21 @@ def train_classifier(
     generator = torch.Generator().manual_seed(int(rng.integers(0, 2**31 - 1)))
     loader = DataLoader(dataset, batch_size=settings.batch_size, shuffle=True, generator=generator)
     optimizer = torch.optim.SGD(model.parameters(), lr=settings.learning_rate)
+    start_epoch = 0
+    if resume_training is not None:
+        model.load_state_dict(resume_training["model"])
+        optimizer.load_state_dict(resume_training["optimizer"])
+        generator.set_state(resume_training["generator"])
+        rng.bit_generator.state = resume_training["numpy_rng"]
+        torch.set_rng_state(resume_training["torch_rng"])
+        if device.type == "cuda":
+            torch.cuda.set_rng_state(resume_training["cuda_rng"], device)
+        start_epoch = resume_training["epoch"]
     bce = nn.BCELoss(reduction="none")
     model.train()
     if teacher is not None:
         teacher.eval()
-    for _ in range(epochs):
+    for epoch in range(start_epoch, epochs):
         for inputs, targets, incoming in loader:
             inputs, targets, incoming = inputs.to(device), targets.to(device), incoming.to(device)
             optimizer.zero_grad()
@@ -200,6 +213,13 @@ def train_classifier(
                 loss = loss + settings.lwf_lambda * nn.functional.mse_loss(probability, old_probability)
             loss.backward()
             optimizer.step()
+        if checkpoint_training is not None:
+            checkpoint_training({
+                "epoch": epoch + 1, "model": model.state_dict(),
+                "optimizer": optimizer.state_dict(), "generator": generator.get_state(),
+                "numpy_rng": rng.bit_generator.state, "torch_rng": torch.get_rng_state(),
+                "cuda_rng": torch.cuda.get_rng_state(device) if device.type == "cuda" else None,
+            })
     return len(values)
 
 
@@ -286,11 +306,15 @@ class ChronologicalMethod:
         self.model = SSFCompatibleAutoencoderClassifier(input_dim).to(self.device)
         self.memory_capacity = memory_capacity
         self.memory: FixedMemory | None = None
+        self.resume_training: dict | None = None
+        self.checkpoint_training: Callable[[dict], None] | None = None
+        self._ssf_masks: tuple[np.ndarray, np.ndarray, bool] | None = None
 
     def fit_bootstrap(self, values: np.ndarray, labels: np.ndarray) -> int:
         trained = train_classifier(
             self.model, values, labels, epochs=self.settings.bootstrap_epochs,
             settings=self.settings, device=self.device, rng=self.rng,
+            resume_training=self.resume_training, checkpoint_training=self.checkpoint_training,
         )
         if self.method != "static":
             self.memory = FixedMemory(values, labels, self.memory_capacity)
@@ -302,7 +326,15 @@ class ChronologicalMethod:
     def select(self, values: np.ndarray, scores: np.ndarray, allowance: int) -> np.ndarray:
         if self.method == "static" or allowance == 0:
             return np.empty(0, dtype=np.int64)
-        return _stable_uncertainty_indices(scores, allowance, self.rng)
+        original = _stable_uncertainty_indices(scores, allowance, self.rng)
+        if self.method == "ssf":
+            assert self.memory is not None
+            control_scores = self.score(self.memory.values)
+            drift = len(values) >= 20_000 and ks_2samp(control_scores, scores).pvalue < self.settings.drift_p_value
+            old_mask, new_mask = strategic_masks(control_scores, scores, settings=self.settings, device=self.device)
+            self._ssf_masks = (old_mask, new_mask, bool(drift))
+            return self._ssf_selection(new_mask, original, allowance)
+        return original
 
     def update_after_arrivals(
         self, *, chunk_id: str, values: np.ndarray, scores: np.ndarray, selected: np.ndarray, labels: np.ndarray
@@ -339,11 +371,13 @@ class ChronologicalMethod:
     ) -> UpdateRecord:
         assert self.memory is not None
         start = time.perf_counter()
-        control_scores = self.score(self.memory.values)
-        # The authors skip drift for a short final interval; retain that rule.
-        drift = len(values) >= 20_000 and ks_2samp(control_scores, scores).pvalue < self.settings.drift_p_value
-        old_mask, new_mask = strategic_masks(control_scores, scores, settings=self.settings, device=self.device)
-        selected = self._ssf_selection(new_mask, selected, len(selected))
+        if self._ssf_masks is None:
+            control_scores = self.score(self.memory.values)
+            drift = len(values) >= 20_000 and ks_2samp(control_scores, scores).pvalue < self.settings.drift_p_value
+            old_mask, new_mask = strategic_masks(control_scores, scores, settings=self.settings, device=self.device)
+        else:
+            old_mask, new_mask, drift = self._ssf_masks
+            self._ssf_masks = None
         manual_values, manual_labels = values[selected], labels
         if drift:
             remove = np.flatnonzero(old_mask < 0.5)
@@ -369,6 +403,7 @@ class ChronologicalMethod:
         trained = train_classifier(
             self.model, self.memory.values, self.memory.labels, epochs=self.settings.update_epochs,
             settings=self.settings, device=self.device, rng=self.rng, teacher=teacher, new_mask=self.memory.new_mask,
+            resume_training=self.resume_training, checkpoint_training=self.checkpoint_training,
         )
         self.memory.mark_all_old()
         return UpdateRecord(
