@@ -1,5 +1,9 @@
 # CICIDS2017 core-run status
 
+**Historical record:** This predates the completed 100/90-epoch,
+35,068-memory comparison. See [the current workflow](reproduce.md) and
+the [completed summary](../report/data/cicids2017-12h-summary.json).
+
 Last updated: 2026-11-06.
 
 The pre-registered core milestone is **not complete**. No accuracy, F1, or

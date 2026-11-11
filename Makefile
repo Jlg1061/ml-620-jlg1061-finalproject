@@ -1,41 +1,38 @@
-# One-command reproducibility. Run `make help` to see targets.
-.PHONY: help setup reproduce smoke random-reference test lint clean
+# Reproduce the corrected chronological comparison and paired baseline.
+.PHONY: help setup reproduce reproduce-check test
 
-VENV := .venv
-PY := $(VENV)/bin/python
-CONFIG ?= config.yaml
+ifeq ($(OS),Windows_NT)
+PYTHON ?= python
+PY ?= .venv/Scripts/python.exe
+else
+PYTHON ?= python3
+PY ?= .venv/bin/python
+endif
+
+OUTPUT ?= results/cicids2017/reproduction
+CONFIG ?= configs/cicids2017-12h.yaml
+RESUME ?= 0
+OFFLINE ?= 0
+CHECK_ONLY ?= 0
+REPRO_FLAGS = $(if $(filter 1,$(RESUME)),--resume,) $(if $(filter 1,$(OFFLINE)),--offline,) $(if $(filter 1,$(CHECK_ONLY)),--check-only,)
 
 help:
-	@echo "make setup      - create .venv and install requirements"
-	@echo "make reproduce  - run the experiment pipeline (after it is implemented)"
-	@echo "make smoke      - run the bounded chronological implementation check"
-	@echo "make random-reference - run the descriptive static random-split reference"
-	@echo "make test       - run automated tests"
-	@echo "make lint       - byte-compile Python source and tests"
-	@echo "make clean      - remove generated Python and experiment artifacts"
+	@echo "make setup           - create .venv and install the recorded CUDA dependencies"
+	@echo "make test            - run the automated tests"
+	@echo "make reproduce-check - verify CUDA, dependency versions and existing input hashes"
+	@echo "make reproduce       - download missing verified inputs and run all four methods"
+	@echo "make reproduce RESUME=1 - continue an interrupted reproduction"
+	@echo "Optional: OFFLINE=1 and OUTPUT=path"
 
 setup:
-	python3 -m venv $(VENV)
-	$(PY) -m pip install --upgrade pip
-	$(PY) -m pip install -r requirements.txt
-
-reproduce:
-	$(PY) -m src.run --config $(CONFIG)
-
-smoke:
-	$(PY) -m src.run --config $(CONFIG) --mode smoke --budget 0.01
-
-random-reference:
-	$(PY) -m src.run --config $(CONFIG) --mode random-reference
+	$(PYTHON) -m venv .venv
+	$(PY) -m pip install -r requirements-reproduce.txt
 
 test:
 	$(PY) -m pytest -q
 
-lint:
-	$(PY) -m py_compile src/*.py tests/*.py
+reproduce-check:
+	$(PY) -m scripts.reproduce --check-only --offline --config "$(CONFIG)"
 
-clean:
-	find src tests -type d -name __pycache__ -prune -exec rm -rf {} +
-	rm -rf .pytest_cache
-	rm -f results/*.json results/*.png results/*.csv
-
+reproduce:
+	$(PY) -u -m scripts.reproduce --config "$(CONFIG)" --output-root "$(OUTPUT)" $(REPRO_FLAGS)

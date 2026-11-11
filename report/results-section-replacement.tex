@@ -1,0 +1,47 @@
+\section{Experimental Results}
+
+\subsection{Completed Chronological Comparison}
+
+The completed comparison evaluates static training, experience replay, and the SSF wrapper on the same 87 chronological chunks, comprising 1,688,352 post-bootstrap flows and 516,252 attack-labeled flows. All results use seed 42, a fixed decision threshold of 0.5, and predictions saved before each chunk's labels are used for an update. The models were trained for 100 bootstrap epochs, and the adaptive methods used 90 epochs per update. This computationally constrained schedule differs from the earlier 200/180-epoch configuration described above. Replay and SSF each had a maximum memory capacity of 35,068 flows, initialized from the same stratified sample of the labeled bootstrap. Results from the earlier configuration should not be combined with this comparison.
+
+\begin{table*}[t]
+\caption{Completed Chronological Comparison: 87 Chunks, Seed 42, Threshold 0.5}
+\label{tab:full}
+\centering
+\begin{tabular}{lccccc}
+\toprule
+Method & Attack precision & Attack recall & Attack F1 & False-negative rate & Average precision (AP) \\
+\midrule
+Static & 99.87\% & 0.58\% & 1.15\% & 99.42\% & 0.487 \\
+Experience replay & 99.82\% & 44.71\% & 61.76\% & 55.29\% & 0.595 \\
+SSF wrapper & 99.70\% & 94.94\% & 97.26\% & 5.06\% & 0.982 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:full} reports pooled flow-level metrics, not averages of per-chunk scores. Static training detected 2,985 attacks and missed 513,267, despite producing only four false positives. Experience replay detected 230,818 attacks, missed 285,434, and produced 405 false positives. SSF detected 490,137 attacks, missed 26,115, and produced 1,466 false positives. Thus, SSF increased recall by 50.23 percentage points and F1 by 35.50 percentage points relative to replay on this stream, while generating 1,061 more false positives. AP is the average-precision score; it is not trapezoidal area under the precision--recall curve.
+
+\subsection{Temporal Performance and Label Use}
+
+The pooled scores conceal substantial differences across days. Table~\ref{tab:daily-recall} reports attack recall for each post-bootstrap day. Replay detected 94.56\% of Tuesday's attacks and 86.76\% of Friday's, but its recall was 0.34\% on Wednesday and 0.01\% on Thursday. SSF's recall ranged from 89.37\% to 99.42\% across the four evaluation days. These descriptive results concern the observed corrected CICIDS2017 stream and do not establish long-term operational robustness.
+
+\begin{table}[t]
+\caption{Attack Recall by Evaluation Day}
+\label{tab:daily-recall}
+\centering
+\footnotesize
+\begin{tabular}{lrrrr}
+\toprule
+Day & Attack flows & Static & Replay & SSF \\
+\midrule
+Tuesday & 5,814 & 48.43\% & 94.56\% & 94.60\% \\
+Wednesday & 177,521 & 0.00\% & 0.34\% & 90.73\% \\
+Thursday & 73,904 & 0.23\% & 0.01\% & 89.37\% \\
+Friday & 259,013 & $<0.01\%$ & 86.76\% & 99.42\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Both adaptive methods received 16,883 manually labeled incoming flows under the 1\% budget; static received none. The initial 411,624-flow labeled bootstrap is a separate cost. Replay recorded no pseudo-labels, whereas SSF recorded 104,356 pseudo-label insertions. SSF declared drift on 83 of 87 chunks. Its wrapper used the authors' mask calculation on 53 chunks and a numerically stable local fallback on 34 chunks when an upstream mask became non-finite. The wrapper uses original SSF components but is not an unchanged invocation of the authors' full experiment.
+
+The comparison is limited to one seed, one incoming-label budget, one fixed threshold, and one short, scripted traffic stream. Equal maximum memory capacity and manual-label budgets do not make the methods identical: their selection policies, training sets, and pseudo-label use differ. In particular, these results do not isolate the individual contribution of strategic selection, forgetting, or pseudo-labeling, and they do not demonstrate statistical significance across seeds or datasets.

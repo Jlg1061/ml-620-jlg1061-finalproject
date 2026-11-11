@@ -132,6 +132,8 @@ def main() -> None:
             checkpoint=args.checkpoint, resume=args.resume,
             input_fingerprint={str(path): hashlib.sha256(path.read_bytes()).hexdigest()
                                for path in (args.config, Path("docs/cicids2017-chunk-audit.csv"))},
+            memory_sample_size=config["model"]["memory"].get("initial_sample_size"),
+            memory_sample_seed=config["model"]["memory"].get("sampling_seed", 42),
         )
     print(json.dumps(result, indent=2, sort_keys=True))
 

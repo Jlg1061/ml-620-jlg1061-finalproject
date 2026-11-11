@@ -56,15 +56,15 @@ def ssf_info_nce_loss(
     """The authors' normal-anchor supervised contrastive objective.
 
     Unlike a generic contrastive loss, the released SSF code builds anchors
-    only from normal samples.  Empty or singleton normal subsets contribute a
-    differentiable zero, which makes small smoke batches well-defined without
-    changing normal-sized-batch behavior.
+    only from normal samples. An empty normal subset contributes a
+    differentiable zero to avoid an undefined mean. A singleton normal subset
+    still contributes when attacks are present.
     """
 
     normalized = functional.normalize(reconstruction, p=2, dim=1)
     labels = labels.reshape(-1, 1)
     normal = labels.squeeze(1) == 0
-    if int(normal.sum()) < 2:
+    if int(normal.sum()) == 0:
         return reconstruction.sum() * 0.0
     similarities = normalized @ normalized.T / temperature
     diagonal = torch.eye(len(labels), device=labels.device)
@@ -77,8 +77,10 @@ def ssf_info_nce_loss(
     denominator = torch.exp(normal_to_normal) + torch.exp(normal_to_attack).sum(
         dim=1, keepdim=True
     )
-    per_anchor = -(normal_to_normal - torch.log(denominator)).mean(dim=1) * temperature
+    losses = -(normal_to_normal - torch.log(denominator)) * temperature
     if new_sample_mask is not None:
         normal_weights = 1 + (new_sample_weight - 1) * new_sample_mask[normal].float()
-        return (per_anchor * normal_weights).mean()
-    return per_anchor.mean()
+        # The released code broadcasts the normal-sample weights across the
+        # columns of its normal-by-normal loss matrix.
+        losses = losses * normal_weights.unsqueeze(0)
+    return losses.mean()

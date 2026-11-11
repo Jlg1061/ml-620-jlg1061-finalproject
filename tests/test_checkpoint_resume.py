@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import torch
+from dataclasses import replace
 
 from src import cicids_runner as runner
 from src.continual import ChronologicalMethod, TrainingSettings
@@ -52,6 +53,8 @@ def test_resume_epoch_matches_uninterrupted_ssf(tmp_path, monkeypatch, device, s
     for name in ("chunk-1.csv", "chunk-2.csv"):
         pd.testing.assert_frame_equal(pd.read_csv(complete / "predictions" / name),
                                       pd.read_csv(interrupted / "predictions" / name))
+        pd.testing.assert_frame_equal(pd.read_csv(complete / "selected" / name),
+                                      pd.read_csv(interrupted / "selected" / name))
     assert (complete / "label_usage.jsonl").read_text() == (interrupted / "label_usage.jsonl").read_text()
     a = torch.load(complete / "checkpoint.pt", weights_only=False)
     b = torch.load(interrupted / "checkpoint.pt", weights_only=False)
@@ -72,3 +75,50 @@ def test_ssf_update_uses_the_indices_whose_labels_were_requested(monkeypatch):
     method.update_after_arrivals(chunk_id="x", values=values, scores=np.full(4, 0.5), selected=selected, labels=labels)
     np.testing.assert_array_equal(method.memory.values[-2:], values[selected])
     np.testing.assert_array_equal(method.memory.labels[-2:], labels)
+
+
+def test_resume_rejects_changed_training_settings(tmp_path):
+    data = TinyStream(tmp_path)
+    settings = TrainingSettings(batch_size=4, bootstrap_epochs=1, update_epochs=0, mask_steps=1)
+    output = tmp_path / "run"
+    output.mkdir()
+    options = dict(data=data, method_name="ssf", budget_rate=0.25, seed=42, output_dir=output, checkpoint=True)
+    runner.run_chronological(settings=settings, **options)
+    with pytest.raises(ValueError, match="checkpoint does not match"):
+        runner.run_chronological(settings=replace(settings, update_epochs=1), resume=True, **options)
+
+
+def test_stratified_memory_is_reproducible_and_class_proportional():
+    labels = np.concatenate([np.zeros(410466, dtype=np.int64), np.ones(1158, dtype=np.int64)])
+    first = runner.stratified_bootstrap_positions(labels, 35068, 42)
+    second = runner.stratified_bootstrap_positions(labels, 35068, 42)
+    np.testing.assert_array_equal(first, second)
+    assert len(np.unique(first)) == 35068
+    assert int(labels[first].sum()) == 99
+    assert np.all(first[1:] > first[:-1])
+
+
+def test_sampled_memory_and_selected_rows_are_auditable(tmp_path):
+    data = TinyStream(tmp_path)
+    settings = TrainingSettings(batch_size=4, bootstrap_epochs=0, update_epochs=0, replay_sample_size=2)
+    output = tmp_path / "sampled"
+    output.mkdir()
+    runner.run_chronological(data=data, method_name="experience_replay", budget_rate=.25, seed=42,
+                             output_dir=output, settings=settings, checkpoint=True,
+                             memory_sample_size=6, memory_sample_seed=42)
+    sample = pd.read_csv(output / "bootstrap-memory.csv")
+    assert len(sample) == 6 and sample.label.sum() == 3
+    selected = pd.read_csv(output / "selected" / "chunk-1.csv")
+    assert len(selected) == 2
+    assert selected.original_row_order.is_unique
+    assert set(selected.columns) == {"chunk_id", "source_file", "chunk_position", "original_row_order"}
+    with pytest.raises(ValueError, match="checkpoint does not match"):
+        runner.run_chronological(data=data, method_name="experience_replay", budget_rate=.25, seed=42,
+                                 output_dir=output, settings=settings, checkpoint=True, resume=True,
+                                 memory_sample_size=6, memory_sample_seed=7)
+
+
+def test_metrics_mark_recall_undefined_without_attacks():
+    metrics = runner._metrics(np.zeros(4, dtype=np.int64), np.array([.1, .2, .3, .4]), .5)
+    assert metrics["recall"] is None and metrics["false_negative_rate"] is None
+    assert metrics["average_precision"] is None and metrics["attack_count"] == 0

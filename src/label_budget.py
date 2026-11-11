@@ -14,7 +14,7 @@ from decimal import Decimal, ROUND_FLOOR
 from pathlib import Path
 
 
-UPDATING_METHODS = {"experience_replay", "ssf"}
+UPDATING_METHODS = {"experience_replay", "ssf", "fresh_retrain"}
 STATIC_METHOD = "static"
 
 

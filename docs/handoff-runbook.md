@@ -1,5 +1,10 @@
 # Runbook: moving the experiment to another computer
 
+**The default reproducible experiment is now the 100/90-epoch comparison and
+paired baseline in [reproduce.md](reproduce.md).** The commands below describe
+the older 200/180-epoch chronological milestone and remain as historical
+context; they do not reproduce the completed 12-hour comparison.
+
 This repository does not contain datasets or generated results. Use a Linux
 host with Python 3.10+; a CUDA-capable GPU is strongly recommended for a full
 run because the recorded SSF schedule uses 200 bootstrap epochs and 180 epochs
@@ -66,7 +71,7 @@ distribution or infer chronology from CSV row order.
 ## 3. Validate before a full run
 
 ```bash
-make smoke
+.venv/bin/python -m src.run --mode smoke --budget 0.01
 ```
 
 Inspect `results/cicids2017/smoke/` for predictions, label ledgers, update

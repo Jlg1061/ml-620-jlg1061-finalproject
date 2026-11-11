@@ -6,6 +6,13 @@ the behavior audited at authors' SSF commit
 `3f0678dc57aa0941840677875917ab6dcb3be8f0`; no author source is copied into
 this repository because that repository supplies no license.
 
+The November 9 component audit found and corrected a contrastive-loss weighting
+divergence after the existing runs were made. See
+[the fidelity audit](ssf-fidelity-audit-2026-11-09.md) for the version-specific
+impact, remaining differences, and checkpoint compatibility.
+The separately selectable [author-components wrapper](author-ssf-wrapper.md)
+uses verified upstream functions and writes results to a distinct directory.
+
 ## Shared backbone and training state
 
 All chronological methods receive the same 82 completed-flow features, the

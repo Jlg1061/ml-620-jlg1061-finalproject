@@ -8,6 +8,12 @@ same 411,624-flow labeled bootstrap prefix; replay received a 1% post-bootstrap
 manual-label budget (16,883 labels), while static requested none. The models use
 the same bootstrap-fitted preprocessing and 82 completed-flow features.
 
+**Implementation version:** These are the original completed runs, before the
+November 9 contrastive-loss fidelity correction. Replay used the earlier
+row-weighted contrastive term; its result has not been rerun under the revised
+implementation. See `docs/ssf-fidelity-audit-2026-11-09.md` before interpreting
+or comparing it with new results.
+
 | Method | Precision | Recall | F1 | False-negative rate | Average precision |
 |---|---:|---:|---:|---:|---:|
 | Static | 0.9973 | 0.0058 | 0.0115 | 0.9942 | 0.4517 |

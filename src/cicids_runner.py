@@ -90,6 +90,12 @@ def record_run_artifacts(function: Callable[P, T]) -> Callable[P, T]:
             "training_settings": asdict(settings),
             "device": kwargs.get("device", "cpu"),
         }
+        if kwargs.get("backend_signature") is not None:
+            base["backend"] = kwargs["backend_signature"]
+        if kwargs.get("memory_sample_size") is not None:
+            base["initial_memory_sample"] = {"size": kwargs["memory_sample_size"],
+                                             "seed": kwargs.get("memory_sample_seed", 42),
+                                             "policy": "stratified-bootstrap-v1"}
         _write_json(output_dir / "run-status.json", base)
         try:
             result = function(*args, **kwargs)
@@ -228,15 +234,36 @@ def _write_jsonl(path: Path, records: list[dict[str, object]]) -> None:
             stream.write(json.dumps(record, sort_keys=True) + "\n")
 
 
-def _metrics(labels: np.ndarray, scores: np.ndarray, threshold: float) -> dict[str, float]:
+def stratified_bootstrap_positions(labels: np.ndarray, size: int, seed: int) -> np.ndarray:
+    """Deterministically sample a class-proportional, already-labeled buffer."""
+    labels = np.asarray(labels)
+    if not 0 < size <= len(labels) or not np.isin(labels, [0, 1]).all():
+        raise ValueError("invalid bootstrap memory size or binary labels")
+    positive = np.flatnonzero(labels == 1)
+    negative = np.flatnonzero(labels == 0)
+    positive_count = int(np.floor(size * len(positive) / len(labels) + 0.5))
+    negative_count = size - positive_count
+    if positive_count > len(positive) or negative_count > len(negative):
+        raise ValueError("stratified memory allocation exceeds bootstrap class counts")
+    rng = np.random.default_rng(seed)
+    return np.sort(np.concatenate([rng.choice(negative, negative_count, replace=False),
+                                   rng.choice(positive, positive_count, replace=False)])).astype(np.int64)
+
+
+def _metrics(labels: np.ndarray, scores: np.ndarray, threshold: float) -> dict[str, float | int | None]:
     prediction = (scores >= threshold).astype(np.int64)
     positives = int(labels.sum())
+    negatives = len(labels) - positives
+    average_precision = float(average_precision_score(labels, scores)) if positives else None
     return {
         "precision": float(precision_score(labels, prediction, zero_division=0)),
-        "recall": float(recall_score(labels, prediction, zero_division=0)),
+        "recall": float(recall_score(labels, prediction, zero_division=0)) if positives else None,
         "f1": float(f1_score(labels, prediction, zero_division=0)),
-        "false_negative_rate": float(((labels == 1) & (prediction == 0)).sum() / positives) if positives else 0.0,
-        "pr_auc": float(average_precision_score(labels, scores)) if positives and positives < len(labels) else float("nan"),
+        "false_negative_rate": float(((labels == 1) & (prediction == 0)).sum() / positives) if positives else None,
+        "false_positive_rate": float(((labels == 0) & (prediction == 1)).sum() / negatives) if negatives else None,
+        "attack_count": positives,
+        "average_precision": average_precision,
+        "pr_auc": average_precision,  # Historical key is average precision, not trapezoidal PR-AUC.
     }
 
 
@@ -255,6 +282,11 @@ def run_chronological(
     checkpoint: bool = False,
     resume: bool = False,
     input_fingerprint: dict | None = None,
+    method_factory: Callable = ChronologicalMethod,
+    backend_signature: dict | None = None,
+    memory_sample_size: int | None = None,
+    memory_sample_seed: int = 42,
+    selection_provider: Callable | None = None,
 ) -> dict[str, object]:
     """Execute one delayed-label chronological run and write auditable artifacts."""
     bootstrap = data.bootstrap()
@@ -270,8 +302,14 @@ def run_chronological(
             bootstrap.features.iloc[-smoke_bootstrap_tail:].reset_index(drop=True), bootstrap.labels[-smoke_bootstrap_tail:],
         )
         memory_capacity = len(model_bootstrap.labels)
+    memory_indices = None
+    if memory_sample_size is not None:
+        if smoke_bootstrap_tail is not None:
+            raise ValueError("sampled production memory and smoke bootstrap tail cannot be combined")
+        memory_indices = stratified_bootstrap_positions(model_bootstrap.labels, memory_sample_size, memory_sample_seed)
+        memory_capacity = memory_sample_size
     bootstrap_values = preprocessor.transform(model_bootstrap.features)
-    model = ChronologicalMethod(
+    model = method_factory(
         method=method_name, input_dim=bootstrap_values.shape[1], settings=settings, seed=seed,
         memory_capacity=memory_capacity,
         device=device,
@@ -283,6 +321,10 @@ def run_chronological(
     training_path = output_dir / "training-checkpoint.pt"
     signature = _checkpoint_signature(data, method_name, budget_rate, seed, settings, device,
                                       evaluation_chunk_ids, smoke_bootstrap_tail, input_fingerprint) if checkpoint else None
+    if signature is not None and backend_signature is not None:
+        signature["backend"] = backend_signature
+    if signature is not None and memory_sample_size is not None:
+        signature["memory_sample"] = {"size": memory_sample_size, "seed": memory_sample_seed, "policy": "stratified-bootstrap-v1"}
     if checkpoint and not resume and (base_path.exists() or training_path.exists()):
         raise FileExistsError("checkpoint already exists; use --resume or a new output directory")
     if resume and not (base_path.exists() or training_path.exists()):
@@ -293,6 +335,22 @@ def run_chronological(
     for saved in (base, training):
         if saved is not None and saved["signature"] != signature:
             raise ValueError("checkpoint does not match this run's code, data, settings, or environment")
+    if memory_indices is not None:
+        memory_path = output_dir / "bootstrap-memory.csv"
+        sample = pd.DataFrame({"bootstrap_position": memory_indices, "label": model_bootstrap.labels[memory_indices]})
+        if resume and memory_path.exists():
+            prior_sample = pd.read_csv(memory_path)
+            if not prior_sample.equals(sample):
+                raise ValueError("saved bootstrap memory sample does not match the current input")
+        elif resume:
+            raise FileNotFoundError("saved bootstrap memory sample is missing")
+        else:
+            sample.to_csv(memory_path, index=False)
+            _write_json(output_dir / "bootstrap-memory-summary.json", {
+                "sampling": "stratified-bootstrap-v1", "seed": memory_sample_seed,
+                "size": len(memory_indices), "attacks": int(sample["label"].sum()),
+                "benign": int(len(sample) - sample["label"].sum()),
+            })
     if base is not None and training is not None and (training["stage"] == "bootstrap" or training["stage"] in base["completed"]):
         # A crash can occur after committing the base but before deleting the
         # now-obsolete in-progress epoch checkpoint.
@@ -324,7 +382,9 @@ def run_chronological(
         if training is not None and training["stage"] != "bootstrap":
             raise ValueError("training checkpoint has no matching completed-chunk checkpoint")
         prepare_training("bootstrap")
-        model.fit_bootstrap(bootstrap_values, model_bootstrap.labels)
+        model.fit_bootstrap(bootstrap_values, model_bootstrap.labels, memory_indices=memory_indices)
+        if checkpoint:
+            _atomic_torch_save(output_dir / "bootstrap-model.pt", {"model": model.model.state_dict()})
         save_base(completed)
         training = None
     else:
@@ -359,9 +419,17 @@ def run_chronological(
         if not prediction_path.is_file():
             raise RuntimeError("prediction artifact must exist before label selection")
         allowance = ledger.start_chunk(chunk_id=chunk.chunk_id, chunk_size=len(chunk.labels))
-        selected = model.select(values, scores, allowance)
+        selected = (model.select(values, scores, allowance) if selection_provider is None else
+                    selection_provider(chunk.chunk_id, chunk.source_file, chunk.original_row_order, allowance))
         if len(selected) > allowance:
             raise RuntimeError("method selected more labels than its frozen chunk allowance")
+        if len(np.unique(selected)) != len(selected) or (len(selected) and (selected.min() < 0 or selected.max() >= len(chunk.labels))):
+            raise RuntimeError("selected indices must be unique and within the current chunk")
+        selected_dir = output_dir / "selected"
+        selected_dir.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame({"chunk_id": chunk.chunk_id, "source_file": chunk.source_file,
+                      "chunk_position": selected, "original_row_order": chunk.original_row_order[selected]}).to_csv(
+                          selected_dir / f"{chunk.chunk_id}.csv", index=False)
         # This is the sole release of chunk labels into a method: selected
         # analysts' labels arrive after prediction persistence.
         update = model.update_after_arrivals(

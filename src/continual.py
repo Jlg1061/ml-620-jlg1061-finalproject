@@ -55,6 +55,8 @@ class UpdateRecord:
     memory_pseudo: int
     training_examples: int
     update_seconds: float
+    mask_backend: str | None = None
+    training_seed: int | None = None
 
     def as_dict(self) -> dict[str, object]:
         return asdict(self)
@@ -158,6 +160,7 @@ def train_classifier(
     new_mask: np.ndarray | None = None,
     resume_training: dict | None = None,
     checkpoint_training: Callable[[dict], None] | None = None,
+    contrastive_loss: Callable = ssf_info_nce_loss,
 ) -> int:
     """Train the shared model using the released SSF loss family."""
     if new_mask is None:
@@ -198,7 +201,7 @@ def train_classifier(
             inputs, targets, incoming = inputs.to(device), targets.to(device), incoming.to(device)
             optimizer.zero_grad()
             _, reconstruction, probability = model(inputs)
-            contrastive = ssf_info_nce_loss(
+            contrastive = contrastive_loss(
                 reconstruction, targets, temperature=settings.temperature,
                 new_sample_mask=incoming, new_sample_weight=settings.new_sample_weight,
             )
@@ -309,15 +312,18 @@ class ChronologicalMethod:
         self.resume_training: dict | None = None
         self.checkpoint_training: Callable[[dict], None] | None = None
         self._ssf_masks: tuple[np.ndarray, np.ndarray, bool] | None = None
+        self.contrastive_loss = ssf_info_nce_loss
 
-    def fit_bootstrap(self, values: np.ndarray, labels: np.ndarray) -> int:
+    def fit_bootstrap(self, values: np.ndarray, labels: np.ndarray, *, memory_indices: np.ndarray | None = None) -> int:
         trained = train_classifier(
             self.model, values, labels, epochs=self.settings.bootstrap_epochs,
             settings=self.settings, device=self.device, rng=self.rng,
             resume_training=self.resume_training, checkpoint_training=self.checkpoint_training,
+            contrastive_loss=self.contrastive_loss,
         )
         if self.method != "static":
-            self.memory = FixedMemory(values, labels, self.memory_capacity)
+            memory_values, memory_labels = (values, labels) if memory_indices is None else (values[memory_indices], labels[memory_indices])
+            self.memory = FixedMemory(memory_values, memory_labels, self.memory_capacity)
         return trained
 
     def score(self, values: np.ndarray) -> np.ndarray:
@@ -328,13 +334,21 @@ class ChronologicalMethod:
             return np.empty(0, dtype=np.int64)
         original = _stable_uncertainty_indices(scores, allowance, self.rng)
         if self.method == "ssf":
-            assert self.memory is not None
-            control_scores = self.score(self.memory.values)
-            drift = len(values) >= 20_000 and ks_2samp(control_scores, scores).pvalue < self.settings.drift_p_value
-            old_mask, new_mask = strategic_masks(control_scores, scores, settings=self.settings, device=self.device)
-            self._ssf_masks = (old_mask, new_mask, bool(drift))
+            self._ssf_masks = self._make_ssf_masks(values, scores)
+            _, new_mask, _ = self._ssf_masks
             return self._ssf_selection(new_mask, original, allowance)
         return original
+
+    def _make_ssf_masks(self, values: np.ndarray, scores: np.ndarray) -> tuple[np.ndarray, np.ndarray, bool]:
+        assert self.memory is not None
+        control_scores = self.score(self.memory.values)
+        drift = len(values) >= 20_000 and ks_2samp(control_scores, scores).pvalue < self.settings.drift_p_value
+        old, new = strategic_masks(control_scores, scores, settings=self.settings, device=self.device)
+        return old, new, bool(drift)
+
+    def _pseudo_indices(self, new_mask: np.ndarray, selected: np.ndarray, count: int) -> np.ndarray:
+        candidates = np.setdiff1d(np.arange(len(new_mask)), selected, assume_unique=False)
+        return candidates[np.argsort(new_mask[candidates], kind="stable")[::-1]][:count]
 
     def update_after_arrivals(
         self, *, chunk_id: str, values: np.ndarray, scores: np.ndarray, selected: np.ndarray, labels: np.ndarray
@@ -358,6 +372,7 @@ class ChronologicalMethod:
             self.model, train_values, train_labels, epochs=self.settings.update_epochs,
             settings=self.settings, device=self.device, rng=self.rng,
             new_mask=np.concatenate([np.zeros(len(replay_indices)), np.ones(len(selected))]),
+            contrastive_loss=self.contrastive_loss,
         )
         self.memory.remove(self.memory.fifo_indices(len(selected)))
         self.memory.add(manual_values, manual_labels, "manual")
@@ -372,9 +387,7 @@ class ChronologicalMethod:
         assert self.memory is not None
         start = time.perf_counter()
         if self._ssf_masks is None:
-            control_scores = self.score(self.memory.values)
-            drift = len(values) >= 20_000 and ks_2samp(control_scores, scores).pvalue < self.settings.drift_p_value
-            old_mask, new_mask = strategic_masks(control_scores, scores, settings=self.settings, device=self.device)
+            old_mask, new_mask, drift = self._make_ssf_masks(values, scores)
         else:
             old_mask, new_mask, drift = self._ssf_masks
             self._ssf_masks = None
@@ -393,9 +406,7 @@ class ChronologicalMethod:
         pseudo_count = 0
         available_slots = self.memory.capacity - len(self.memory.values)
         if available_slots:
-            candidates = np.setdiff1d(np.arange(len(values)), selected, assume_unique=False)
-            ranked = candidates[np.argsort(new_mask[candidates], kind="stable")[::-1]]
-            pseudo_indices = ranked[:available_slots]
+            pseudo_indices = self._pseudo_indices(new_mask, selected, available_slots)
             pseudo_labels = (scores[pseudo_indices] >= self.settings.threshold).astype(np.int64)
             self.memory.add(values[pseudo_indices], pseudo_labels, "pseudo")
             pseudo_count = len(pseudo_indices)
@@ -404,6 +415,7 @@ class ChronologicalMethod:
             self.model, self.memory.values, self.memory.labels, epochs=self.settings.update_epochs,
             settings=self.settings, device=self.device, rng=self.rng, teacher=teacher, new_mask=self.memory.new_mask,
             resume_training=self.resume_training, checkpoint_training=self.checkpoint_training,
+            contrastive_loss=self.contrastive_loss,
         )
         self.memory.mark_all_old()
         return UpdateRecord(

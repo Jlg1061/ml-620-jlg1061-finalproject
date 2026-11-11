@@ -33,3 +33,22 @@ def test_memory_capacity_and_new_manual_marker() -> None:
     assert memory.new_mask.sum() == 1
     memory.mark_all_old()
     assert memory.new_mask.sum() == 0
+
+
+def test_weighted_contrastive_loss_matches_author_column_weighting() -> None:
+    # Reference values were checked against the authors' pinned InfoNCELoss
+    # and their training-loop weighting on this deterministic batch.
+    generator = torch.Generator().manual_seed(43)
+    features = torch.randn(5, 4, generator=generator, requires_grad=True)
+    labels = torch.tensor([0, 0, 0, 1, 1])
+    incoming = torch.tensor([1, 0, 0, 0, 0], dtype=torch.float32)
+    loss = ssf_info_nce_loss(features, labels, temperature=0.02,
+                             new_sample_mask=incoming, new_sample_weight=60)
+    assert loss.item() == pytest.approx(4.857609748840332, rel=1e-6)
+
+
+def test_single_normal_with_attacks_contributes_to_contrastive_loss() -> None:
+    generator = torch.Generator().manual_seed(43)
+    features = torch.randn(3, 4, generator=generator)
+    labels = torch.tensor([0, 1, 1])
+    assert ssf_info_nce_loss(features, labels, temperature=0.02).item() == pytest.approx(0.2412889003753662, rel=1e-6)
