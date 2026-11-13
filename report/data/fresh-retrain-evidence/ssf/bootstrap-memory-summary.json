@@ -1,0 +1,7 @@
+{
+  "attacks": 99,
+  "benign": 34969,
+  "sampling": "stratified-bootstrap-v1",
+  "seed": 42,
+  "size": 35068
+}

@@ -1,0 +1,54 @@
+{
+  "backend": {
+    "author_sha256": {
+      "ssf.py": "299f6dd6fe434ce95ce047d2d612a189bb56ac226455d8b771b576ae5e0df0a5",
+      "utils.py": "c07363f6af246d7e8abc3ab11ec870d9abe1f3b921800c50b24b8891b92b9bd0"
+    },
+    "mask_fallback": "stable-local-if-author-nonfinite",
+    "name": "author-components-chronological-v1",
+    "revision": "3f0678dc57aa0941840677875917ab6dcb3be8f0",
+    "wrapper_sha256": {
+      "src\\author_ssf.py": "d5f3216c33c704b617771d8c4bcdba42d4e69b990d24c82f3c6ad205d3aabeee",
+      "src\\author_ssf_run.py": "183c76721afaab42ea753ba3b2fdefa0c37457b68a07a6f1f320e19913d31f80"
+    }
+  },
+  "budget_rate": 0.01,
+  "device": "cuda",
+  "finished_at_utc": "2026-11-10T16:19:31.955611Z",
+  "initial_memory_sample": {
+    "policy": "stratified-bootstrap-v1",
+    "seed": 42,
+    "size": 35068
+  },
+  "method": "ssf",
+  "result": {
+    "bootstrap_rows_for_model": 411624,
+    "bootstrap_rows_for_preprocessing": 411624,
+    "budget_rate": 0.01,
+    "evaluation_chunks": 87,
+    "method": "ssf",
+    "output_dir": "results\\cicids2017\\12h-experiment\\chronological\\ssf\\budget-0.01\\seed-42",
+    "seed": 42
+  },
+  "runtime_seconds": 13058.357496099983,
+  "seed": 42,
+  "started_at_utc": "2026-11-10T12:41:53.309301Z",
+  "status": "completed",
+  "training_settings": {
+    "batch_size": 128,
+    "bootstrap_epochs": 100,
+    "drift_p_value": 0.05,
+    "learning_rate": 0.001,
+    "lwf_lambda": 0.5,
+    "mask_bins": 10,
+    "mask_steps": 100,
+    "max_training_examples": null,
+    "new_mask_learning_rate": 50,
+    "new_sample_weight": 60,
+    "old_mask_learning_rate": 24,
+    "replay_sample_size": 4096,
+    "temperature": 0.02,
+    "threshold": 0.5,
+    "update_epochs": 90
+  }
+}

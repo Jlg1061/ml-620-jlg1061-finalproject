@@ -1,0 +1,10 @@
+{
+  "bootstrap_rows_for_model": 411624,
+  "bootstrap_rows_for_preprocessing": 411624,
+  "budget_rate": 0.01,
+  "evaluation_chunks": 87,
+  "method": "fresh_retrain",
+  "output_dir": "results\\cicids2017\\fresh-retrain\\chronological\\fresh_retrain\\budget-0.01\\seed-42",
+  "runtime_seconds": 25502.905433800013,
+  "seed": 42
+}

@@ -28,6 +28,7 @@ report/*.out
 report/*.toc
 report/figures/*
 !report/figures/.gitkeep
+!report/figures/chunk_attack_share.pdf
 
 # OS and editors
 .DS_Store

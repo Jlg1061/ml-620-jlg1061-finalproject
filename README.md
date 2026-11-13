@@ -52,8 +52,13 @@ and a 1% incoming manual-label budget. It scores every chunk before releasing
 selected labels. The corrected stream contains 87 evaluation chunks and
 1,688,352 flows. The completed single-seed comparison is summarized in
 [`report/data/cicids2017-12h-summary.json`](report/data/cicids2017-12h-summary.json).
-The paired fresh-retraining run was still in progress when this repository
-version was prepared; no completed fresh-retraining result is claimed.
+The paired fresh-retraining run completed all 87 chunks. Its archived summary,
+per-chunk metrics, label selections, predictions, source snapshot, and logs are
+in [`report/data/fresh-retrain-evidence/`](report/data/fresh-retrain-evidence/).
+To independently recalculate the paired summary after preparing the inputs,
+run `python -m scripts.verify_published_fresh_results`. The check verifies the
+archive hashes, flow identities, paired manual selections, predictions, and
+summary against the corrected dataset. It does not rerun model training.
 
 The study is an exploratory amendment, not a blinded pre-registration: earlier
 evaluation results had already been inspected. It does not establish statistical
@@ -71,7 +76,8 @@ does not isolate the effect of model reinitialization alone. Details are in the
 - `src/`, `scripts/`, `tests/`: implementations, orchestration and tests.
 - `configs/cicids2017-12h.yaml`: the recorded comparison settings.
 - `docs/`: data provenance, stream protocol and implementation audits.
-- `report/`: draft LaTeX source and the compact completed summary.
+- `report/`: completed paper source, reconstructed build inputs, and archived
+  experiment evidence. See [paper build notes](report/README.md).
 - `data/`, `third_party/`, `results/`: local inputs and outputs, ignored by Git.
 - `checkpoints/ssf-seed42-20261108/`: an older paused checkpoint snapshot in
   Git LFS; it is not the completed 12-hour experiment. It contains transformed
