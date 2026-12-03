@@ -55,12 +55,6 @@ expected CSV members. With all inputs already installed, `make reproduce
 OFFLINE=1` forbids network downloads; `make reproduce-check` runs the same
 checks without training.
 
-This repository includes an older checkpoint in Git LFS containing transformed
-features and labels. It is not needed for a fresh reproduction. A normal
-checkout may download that approximately 233 MB file; if it is not needed,
-`GIT_LFS_SKIP_SMUDGE=1 git clone ...` skips its contents. It cannot be used to
-resume the new wrapper or the paired retraining run.
-
 ## Outputs and interruption
 
 The default root is `results/cicids2017/reproduction/`; it must be empty for a

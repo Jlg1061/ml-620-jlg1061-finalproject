@@ -1,14 +1,14 @@
-# Proposed CICIDS2017 experiment with a 12-hour runtime target
+# Historical CICIDS2017 experiment design with a 12-hour runtime target
 
-**Status: the three-method comparison is complete; paired fresh retraining was
-still running when this repository update was prepared.** The original
-checkpointed SSF experiment stays paused and its artifacts stay separate.
-This is a computationally constrained, exploratory amendment to the existing
-protocol, not a reproduction of the paper or the previously registered
-200/180-epoch, full-bootstrap-memory experiment. Some earlier evaluation
-results have already been inspected, so this should not be represented as a
-fully blinded pre-registration. The changes below are motivated by runtime,
-not selected by comparing final evaluation scores.
+**Status: historical experiment-design document.** It records the
+computationally constrained, exploratory protocol used for the completed
+comparison and paired fresh-retraining baseline. It is not a reproduction of
+the paper or the previously registered 200/180-epoch,
+full-bootstrap-memory experiment. Some earlier evaluation results had already
+been inspected, so this should not be represented as a fully blinded
+pre-registration. The changes below were motivated by runtime, not selected by
+comparing final evaluation scores. For completed results, see
+`report/report.tex` and `report/data/cicids2017-12h-summary.json`.
 
 ## Research question
 
