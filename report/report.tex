@@ -1,0 +1,496 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{microtype}
+\usepackage{balance}
+\hyphenation{pre-quen-tial auto-en-coder}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\begin{document}
+
+\title{Evaluating Continual Learning for Intrusion Detection Under Chronological Concept Drift}
+
+\author{\IEEEauthorblockN{Jose Gonzalez}
+\IEEEauthorblockA{Department of Cybersecurity\\
+Rochester Institute of Technology\\
+Rochester, New York, USA}}
+
+\maketitle
+
+\begin{abstract}
+Machine-learning intrusion detection systems are often evaluated using shuffled splits, although network traffic and attacks change over time. We evaluate a static detector, experience replay, a chronological adaptation of Strategic Selection and Forgetting (SSF), and a fresh-retraining baseline on corrected CICIDS2017 under a limited labeling budget. The results show that static detection struggles to generalize to previously unseen attack families, while experience replay improves detection but remains inconsistent across the stream. SSF achieves more consistent adaptation and substantially higher recall while maintaining high precision. However, fresh retraining achieves comparable performance using the same manually selected examples. These findings demonstrate the benefits of adaptation under chronological distribution shift, but do not establish long-term robustness or isolate the contribution of individual SSF mechanisms.
+\end{abstract}
+
+\begin{IEEEkeywords}
+intrusion detection, continual learning, concept drift, temporal evaluation, experience replay, CICIDS2017, reproducibility
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Machine learning has become a common approach for identifying malicious network traffic. However, changes in user behavior, network environments, and attack techniques can reduce the effectiveness of models trained on historical traffic.
+
+A common approach to evaluating intrusion detection systems (IDSs) is to randomly divide a dataset into training and testing partitions. However, this may allow models to learn from observations that would not yet be available in a real deployment. TESSERACT demonstrates how ignoring temporal constraints can lead to overly optimistic malware-classification results \cite{pendlebury2019tesseract}. Similarly, Li and Zhou report higher recall under shuffled evaluation than under forward-time evaluation on CICIDS2017, although training-set composition, volume, and threshold calibration also differ between their protocols \cite{li2026temporal}.
+
+Continual learning addresses changing traffic distributions by allowing detectors to update after deployment. Strategic Selection and Forgetting (SSF), introduced by Zhang \emph{et al.} \cite{zhang2025ssf}, provides a framework for balancing adaptation with the retention of previously learned knowledge. Although SSF demonstrated promising results on NSL-KDD and UNSW-NB15, its effectiveness under chronological traffic evaluation remains an open question. CICIDS2017 provides an opportunity to investigate this problem because it contains five days of timestamped network traffic with different attack families introduced throughout the week.
+
+This paper investigates how continual learning affects intrusion detection under chronological distribution shift by comparing a static detector, experience replay, an SSF-based adaptation, and a paired fresh-retraining baseline. Three research questions guide this paper:
+
+\begin{enumerate}
+\item How does the performance of a static intrusion detector change as new attack families appear in a chronological CICIDS2017 stream?
+
+\item To what extent can experience replay improve intrusion detection under chronological distribution shift and limited labeling budgets?
+
+\item Does Strategic Selection and Forgetting (SSF) outperform conventional experience replay under equivalent labeling budgets and memory constraints?
+\end{enumerate}
+
+The main contribution is a chronological evaluation of continual learning using the corrected CICIDS2017 dataset. The experiment preserves temporal ordering, restricts access to incoming labels, and evaluates predictions before each model update. Performance is analyzed across the complete evaluation stream, individual time periods, and attack families to characterize the effectiveness and limitations of each adaptation method.
+
+\section{Background and Related Work}
+
+\subsection{Concept Drift and Changing Network Traffic}
+
+Traditional supervised learning assumes that training and testing examples are drawn from approximately the same distribution. Concept drift occurs when the relationship between input features and the target changes over time, so that $P_t(Y\mid X)$ differs from an earlier period. Changes in the distribution of input traffic, $P_t(X)$, or in attack frequency, $P_t(Y)$, can also reduce a classifier's performance, even when the underlying decision rule has not changed.
+
+Gama et al. \cite{gama2014survey} provide a comprehensive overview of concept drift adaptation, distinguishing between detecting changes in the incoming data, updating a model to adapt to these changes, and forgetting historical information. They also describe the stability-plasticity dilemma, where a model must balance learning new patterns while retaining previously learned knowledge. This is particularly relevant to SSF, which attempts to manage this tradeoff through strategic memory selection and forgetting.
+
+Hinder et al. \cite{hinder2024drift} further distinguish between supervised and unsupervised drift detection. Unsupervised methods identify changes in the observed data distribution without requiring ground-truth labels, while supervised approaches can use classification errors to identify changes affecting model performance. This distinction is important for intrusion detection because a change in network traffic does not necessarily indicate that classification accuracy has deteriorated. Therefore, our experiment evaluates each chronological chunk before its labels are used for model updates, preventing future information from influencing earlier predictions.
+
+These distinctions matter in network security because the arrival of a new attack family does not automatically prove a change in $P(Y\mid X)$. For example, a classifier trained on a brute-force attack may later encounter denial-of-service traffic that occupies a different region of feature space. This creates a practical generalization problem even if the previously learned relationship for brute-force traffic remains valid. An experiment should therefore report changes in traffic and attack coverage without claiming to have isolated a single mathematical type of drift.
+
+A further complication is that analysts cannot manually label every network flow. An IDS may process thousands of flows, but only a small number can realistically be reviewed and labeled. Adaptation must therefore determine which examples are the most valuable for updating the model and how previously labeled data should be reused. Shyaa et al. \cite{shyaa2024survey} identify concept drift and changes in feature relevance as important challenges for adaptive intrusion detection systems. These challenges become more difficult when only a limited number of labeled examples are available. To account for this limitation, our experiment uses an explicit labeling budget that restricts the number of new examples available for training. This allows us to investigate whether SSF's strategic selection and forgetting mechanisms provide an advantage over conventional experience replay when labeled data is limited.
+
+\subsection{Continual Learning and Memory Management}
+
+Existing adaptation methods can be organized by the information they preserve. One group updates learned representations, another maintains a memory of historical examples, and a third focuses on detecting shifts before deciding when to update. These methods address similar problems, but their assumptions about labels, memory, and model outputs differ.
+
+AOC-IDS learns a representation with an autoencoder and uses generated pseudo-labels during online updates \cite{zhang2024aoc}. This reduces dependence on manual intervention, but mistakes in pseudo-labeling may enter subsequent training. ReCDA focuses on improving representations when the traffic distribution changes \cite{yang2024recda}; it does not use the same memory-selection objective as SSF. OWAD detects and adapts to changes in normal activity using a zero-positive anomaly-detection setting \cite{han2023owad}. It is especially relevant to initially benign traffic, although its task is not the same as supervised binary classification.
+
+Replay-based methods instead retain some old examples while learning from new ones. Amalapuram \emph{et al.} \cite{amalapuram2023replay} study memory replay under class imbalance and computational limits, including intrusion-detection benchmarks. Their work establishes the importance of memory selection and replay efficiency. The paper proposes ECBRS (Extended Class Balancing Reservoir Sampling) to improve replay with classes with different frequencies and PAPA (Perturbation Assistance for Parameter Approximation) to improve replay efficiency by using a Gaussian mixture to approximate the updates. More recently, task-aware memory replay has been proposed to prioritize examples that remain useful for later tasks \cite{fathima2025tamr}. These studies support replay as a meaningful baseline: if a more complex method cannot beat ordinary replay under the same constraints, the additional selection and forgetting logic may not be justified.
+
+SSF combines several mechanisms \cite{zhang2025ssf}. It compares model-output distributions to detect changes, ranks candidate examples using strategic masks, discards memory entries considered less representative, and may use pseudo-labels to fill available memory space. The authors report 90.50\% accuracy and 91.90\% F1 on NSL-KDD, and 90.27\% accuracy and 91.40\% F1 on UNSW-NB15. Those results come from the authors' protocol and must not be directly compared numerically with the CICIDS2017 results in this paper. The datasets, preprocessing, prediction tasks, and scoring procedures are different.
+
+\begin{table}[t]
+\caption{Related Adaptation Approaches and the Relevant Assumption}
+\label{tab:taxonomy}
+\centering
+\footnotesize
+{\setlength{\tabcolsep}{3pt}%
+\begin{tabular}{p{0.18\columnwidth}p{0.31\columnwidth}p{0.40\columnwidth}}
+\toprule
+Work & Main mechanism & Important distinction \\
+\midrule
+AOC-IDS \cite{zhang2024aoc} & Contrastive representation and pseudo-labels & Reduced manual labeling; pseudo-label errors remain possible \\
+OWAD \cite{han2023owad} & Normality-shift adaptation & Starts without known attack examples \\
+ReCDA \cite{yang2024recda} & Drift-aware representation learning & Different adaptation objective from SSF \\
+Replay \cite{amalapuram2023replay,fathima2025tamr} & Retain selected historical examples & Memory cost, imbalance, and retrieval policy matter \\
+SSF \cite{zhang2025ssf} & Strategic selection and forgetting & Drift test and selective memory replacement \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Temporal Evaluation, Dataset Quality, and Leakage}
+
+The way a dataset is constructed can be as important as the model trained on it. TESSERACT identifies temporal and distributional biases that can make a malware classifier look more successful than it would be under realistic testing \cite{pendlebury2019tesseract}. Although the application is malware rather than network traffic, the same warning applies: a training set should not contain later observations when the goal is to predict earlier ones. Kaufman \emph{et al.} \cite{kaufman2011leakage} provide the broader leakage principle that evaluation must exclude information unavailable when predictions would be made.
+
+CICIDS2017 is useful for studying this issue because it records several days of benign and attack traffic \cite{sharafaldin2018dataset}. However, the original release has well-documented problems in flow construction, feature extraction, and labeling \cite{engelen2021troubleshooting}. Liu \emph{et al.} \cite{liu2022error} subsequently published an improved version and additional labeling documentation. Accordingly, results obtained from the original flows and the corrected flows should not be presented as though they were the same benchmark.
+
+AnoShift offers an important contrast \cite{dragoi2022anoshift}. It studies distribution shift using traffic collected over a much longer period, rather than a short sequence of scripted attacks. Its evaluation shows degradation as the temporal distance from training increases. Its unsupervised anomaly-detection task and multi-year timeline make it unsuitable for direct score comparison with supervised CICIDS2017. It does, however, demonstrate why a five-day dataset cannot establish resilience to gradual operational changes over months or years.
+
+Overall, the literature supports three methodological requirements for this project: preserve temporal ordering, restrict learning to information available at the time, and compare adaptation methods under a shared model and label budget. The contribution is not another claim that SSF outperforms all existing algorithms. Instead, it is an evaluation of what happens when those requirements are applied to a different, timestamped dataset.
+
+\section{Experimental Design}
+
+\subsection{Dataset Selection and Audit}
+
+The experiment uses the improved CICIDS2017 release associated with Liu \emph{et al.} \cite{liu2022error}, rather than the original machine-learning CSV files. The corrected release contains usable timestamps and documents its labeling changes.
+
+The corrected input consists of five daily files, Monday through Friday, containing 2,099,976 flows and 91 columns. The archive checksum and daily file checksums are recorded in the project repository. An audit found no missing fields or invalid numeric text in the retained feature columns, but five rows contained infinity values in rate features. These values are treated as missing and imputed using statistics fitted only on initial training data. The audit also found 384,764 rows whose 82-feature predictive vector matched another row. These repetitions were retained because they are not necessarily duplicate flow records, but their effect on generalization remains a limitation.
+
+Rows were sorted within each day by parsed UTC timestamps, with original-file row order as the stable tie breaker in the executed data loader. The days were then processed in weekday order. The initial files were not chronologically sorted, and the audit found 937,776 adjacent timestamp reversals. This makes explicit sorting necessary. No day, filename, timestamp, or ordering index is supplied as a predictive feature.
+
+\subsection{Binary Target and Feature Selection}
+
+Each example represents a completed bidirectional network flow. The target is defined by mapping the corrected release's \texttt{BENIGN} label to zero and all other labels to one, including labels identifying attempted attacks:
+
+\begin{equation}
+ y_i = \begin{cases}
+ 0, & \text{if label}_i=\texttt{BENIGN},\\
+ 1, & \text{otherwise}.
+ \end{cases}
+\label{eq:binary}
+\end{equation}
+
+The raw attack name is retained for retrospective analysis only. The model receives 82 flow features: packet and byte counts, durations, flags, rates, inter-arrival times, activity periods, and other derived traffic statistics. It does not receive IP addresses, source or destination ports, flow identifiers, timestamps, labels, or attempted-category metadata.
+
+Removing those columns reduces the risk of memorizing a capture-specific address, service, or attack schedule. It does not remove every dataset artifact: an attack may still be distinguishable from benign traffic because of how it was generated. Additionally, several features can be calculated only after the final packet. The results therefore describe \emph{completed-flow detection}; they do not measure the ability to stop an attack before its flow ends.
+
+\subsection{Chronological Bootstrap and Stream Construction}
+\label{sec:chronological-stream}
+
+A supervised binary detector requires examples from both classes. This creates a problem because the corrected dataset's Monday traffic is entirely benign. Training solely on Monday would not provide the proposed supervised model with positive attack examples. Instead, the experiment uses a contiguous labeled bootstrap prefix consisting of Monday and the earliest two full Tuesday chunks. The prefix ends at \texttt{tue-001}, which is the first full 20,000-flow chunk containing at least 100 attacks.
+
+The bootstrap contains 411,624 flows, including 410,466 benign and 1,158 attack-labeled flows. All 1,158 attacks are in the FTP-Patator family, including attempted labels. This means that only 0.28\% of the initial labeled data represents attacks. The later evaluation stream contains 87 chunks and 1,688,352 flows, of which 516,252 (30.58\%) are attack-labeled. The difference in class frequency is substantial even before considering the arrival of new attack families. The remainder of Tuesday includes SSH-Patator, Wednesday introduces denial-of-service attacks and Heartbleed, Thursday includes web attacks and infiltration, and Friday contains botnet activity, DDoS, and port scanning.
+
+\begin{table}[t]
+\caption{Frozen Training and Evaluation Partition}
+\label{tab:partition}
+\centering
+\footnotesize
+\begin{tabular}{lrrr}
+\toprule
+Partition & Flows & Attacks & Attack share \\
+\midrule
+Labeled bootstrap & 411,624 & 1,158 & 0.28\% \\
+Evaluation (87 chunks) & 1,688,352 & 516,252 & 30.58\% \\
+\midrule
+Complete corrected release & 2,099,976 & 517,410 & 24.64\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Each post-bootstrap day is divided into sequential chunks of at most 20,000 flows. A final smaller chunk is retained at the end of each day rather than mixing observations from different days. The evaluator saves the flow count and attack distribution for every chunk, but that information is not passed to a model during prediction. Table~\ref{tab:days} shows how the evaluation workload changes across the week. Figure~\ref{fig:stream} makes the same variation visible at the chunk level.
+
+\begin{table}[t]
+\caption{Post-Bootstrap Chronological Stream by Day}
+\label{tab:days}
+\centering
+\footnotesize
+\begin{tabular}{lrrrr}
+\toprule
+Day & Chunks & Flows & Attacks & Attack share \\
+\midrule
+Tuesday & 15 & 282,078 & 5,814 & 2.06\% \\
+Wednesday & 25 & 496,641 & 177,521 & 35.74\% \\
+Thursday & 19 & 362,076 & 73,904 & 20.41\% \\
+Friday & 28 & 547,557 & 259,013 & 47.30\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+ \centering
+ \includegraphics[width=0.91\textwidth]{figures/chunk_attack_share.pdf}
+ \caption{Attack-label prevalence in the 108 consecutive chunks of the corrected CICIDS2017 release. The shaded first 21 chunks form the labeled bootstrap. The remaining 87 chunks are the scored stream. These are ground-truth dataset statistics used for retrospective analysis, not model inputs or predictions.}
+ \label{fig:stream}
+\end{figure*}
+
+\subsection{Shared Model and Preprocessing}
+
+To make the comparison meaningful, the four chronological methods use the same feature set, preprocessor, neural architecture, initial labeled prefix, base seed, and decision threshold. Numeric features are standardized after median imputation, and all transformation statistics are fitted only on the bootstrap. The transform remains unchanged for later chunks. This prevents future feature distributions from changing the scale of earlier predictions.
+
+The shared model adapts the released UNSW-style SSF autoencoder and classifier to the 82-feature input. Its dimensions are $82\rightarrow32\rightarrow16\rightarrow32\rightarrow82\rightarrow1$, with a sigmoid output used for binary prediction. The model uses the contrastive and classification loss family documented in the released SSF implementation, stochastic gradient descent with learning rate 0.001, and batch size 128. The completed experiment uses 100 bootstrap epochs and 90 epochs per update, a reduced schedule selected for available computing time. The classification threshold is fixed at 0.5; it is not adjusted after observing the evaluation labels. The reported full-stream comparison uses seed 42.
+
+\subsection{Static, Experience Replay, and SSF}
+
+The static model is the simplest condition. It is trained once using the labeled bootstrap and is then left unchanged for the rest of the stream. It makes predictions on every new chunk but receives no post-bootstrap training labels. This represents a detector whose learned behavior remains fixed while the network changes around it.
+
+Experience replay instead updates the detector after newly requested labels become available. In each chunk, it chooses allowable flows whose scores are closest to 0.5, where the model is least certain. It trains on the new manually labeled flows and a uniform sample of up to 4,096 examples from its historical memory. Old entries are removed using a first-in, first-out policy when new entries are inserted. The memory has a fixed capacity of 35,068 flows, initialized from a stratified sample of the bootstrap. The older examples give the network another chance to learn patterns it previously encountered, reducing the risk that new training overwrites that knowledge.
+
+SSF applies a different memory policy. It compares score distributions from the existing memory and the new chunk using a two-sample Kolmogorov--Smirnov test; its configured significance threshold is $p<0.05$. It uses 10-bin score summaries and strategic masks to choose representative new examples and identify older examples for removal. When drift is detected, the method can free additional memory space and populate it with model-generated pseudo-labels. Those pseudo-labels are different from verified manual labels and are tracked separately. The goal of this adaptation is to preserve the strategic selection-and-forgetting behavior from the authors' implementation while changing its model input width and evaluation order. It is \emph{not} a byte-for-byte reproduction of the published algorithm.
+
+The main difference from the released SSF evaluation concerns the order of operations. The authors' code can update using selected labels before scoring a chunk, whereas this experiment first saves predictions for the complete chunk. Only afterward can requested labels influence the next update. This is a stricter deployment-style protocol and prevents an easy form of same-chunk information leakage. It can also make an adaptive method appear weaker than in a setting where labels are used immediately. That difference must be considered when interpreting the result.
+
+\subsection{Paired Fresh-Retraining Baseline}
+
+To test whether retaining trained weights is necessary, a fourth method reinitializes the same architecture after each chunk and trains it for 90 epochs on a fixed-size first-in, first-out buffer containing manually labeled examples. It begins with the same sampled bootstrap memory and receives exactly the flow positions selected for manual labeling by the completed SSF run. Predictions for each chunk are made before the selected labels from that chunk are released. The model uses a deterministic chunk-specific initialization, does not use pseudo-labels, and does not retain the preceding model's weights. It shares SSF's manual selections but not its memory replacement policy or training contents; the comparison therefore does not isolate retraining from every other design choice.
+
+\subsection{Manual-Label Budget and Prediction Order}
+
+The evaluated configuration uses a manual-label budget of 1\% of incoming flows, equivalent to up to 200 manual labels in a full 20,000-flow chunk. Replay and SSF receive the same maximum number of available labels, although a method may request fewer. A fractional-carry ledger preserves fractions of labels across smaller chunks, while unused whole-label allowances expire. This prevents one method from storing unused budget for a later attack-heavy period without allowing the other method to do the same.
+
+The sequence for each chunk $t$ is:
+
+\begin{enumerate}
+\item Score every flow using only the model and memory state from the preceding chunks.
+\item Save the probability score and binary prediction before consulting the current chunk's true labels.
+\item Select up to the allowed number of flows for manual labeling, using permitted features and scores rather than hidden labels.
+\item Make those selected labels available after scoring chunk $t$, update the model, and use the new state only for chunk $t+1$.
+\end{enumerate}
+
+Formally, if $f_t$ is the model available at the start of chunk $t$, the scored output is $\hat{y}_{t,i}=\mathbb{1}[f_t(x_{t,i})\geq 0.5]$. The model $f_{t+1}$ may use selected labels from chunk $t$, but $f_t$ cannot. This is a test-then-update, or prequential, design \cite{gama2014survey}. It assumes one-chunk label availability and does not claim to simulate real analyst turnaround times. The experiment records predictions and label usage for auditing. The paired fresh-retraining run checks that the selected flow identities match the saved SSF selections for every chunk.
+
+\subsection{Evaluation Metrics}
+
+Because the attack frequency varies dramatically across chunks, accuracy alone is insufficient. The primary metrics use attacks as the positive class:
+
+\begin{align}
+ \mathrm{Precision}&=\frac{TP}{TP+FP}, &
+ \mathrm{Recall}&=\frac{TP}{TP+FN}, \\
+ F_1&=\frac{2PR}{P+R}, &
+ \mathrm{FNR}&=\frac{FN}{TP+FN}.
+\end{align}
+
+Here, $TP$, $FP$, and $FN$ denote true positives, false positives, and false negatives, respectively; $P$ and $R$ denote precision and recall. Precision measures the fraction of flagged flows that are attacks; recall measures the fraction of attacks detected; and false-negative rate measures the fraction missed. F1 combines precision and recall. Average precision (AP) evaluates score ranking across classification thresholds, rather than only at the chosen 0.5 threshold. This distinction matters when a model is conservative and rarely predicts the attack class. Precision-recall analysis is especially helpful when positive-class frequency differs by period \cite{saito2015pr}.
+
+\section{Experimental Results}
+
+\subsection{Completed Chronological Comparison}
+
+The completed comparison evaluates static training, experience replay, the SSF wrapper, and paired fresh retraining on the same 87 chronological chunks, comprising 1,688,352 post-bootstrap flows and 516,252 attack-labeled flows. All results use seed 42, a fixed decision threshold of 0.5, and predictions saved before each chunk's labels are used for an update. The models were trained for 100 bootstrap epochs, and the adaptive methods used 90 epochs per update. This computationally constrained schedule differs from the 200/180-epoch schedule inspected in the original implementation. Replay and SSF each had a maximum memory capacity of 35,068 flows, initialized from the same stratified sample of the labeled bootstrap. Results from the earlier configuration should not be combined with this comparison.
+
+\begin{table*}[t]
+\caption{Completed Chronological Comparison: 87 Chunks, Seed 42, Threshold 0.5}
+\label{tab:full}
+\centering
+\begin{tabular}{lccccc}
+\toprule
+Method & Attack precision & Attack recall & Attack F1 & False-negative rate & Average precision (AP) \\
+\midrule
+Static & 99.87\% & 0.58\% & 1.15\% & 99.42\% & 0.487 \\
+Experience replay & 99.82\% & 44.71\% & 61.76\% & 55.29\% & 0.595 \\
+SSF wrapper & 99.70\% & 94.94\% & 97.26\% & 5.06\% & 0.982 \\
+Fresh retraining & 99.38\% & 95.33\% & 97.31\% & 4.67\% & 0.986 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:full} reports pooled flow-level metrics, not averages of per-chunk scores. Static training detected 2,985 attacks and missed 513,267, despite producing only four false positives. Experience replay detected 230,818 attacks, missed 285,434, and produced 405 false positives. SSF detected 490,137 attacks, missed 26,115, and produced 1,466 false positives. Thus, SSF increased recall by 50.23 percentage points and F1 by 35.50 percentage points relative to replay on this stream, while generating 1,061 more false positives. Fresh retraining detected 492,133 attacks, missed 24,119, and produced 3,078 false positives. Relative to SSF, it improved recall by 0.39 percentage points and F1 by 0.05 percentage points, while producing 1,612 additional false positives. AP is the average-precision score; it is not trapezoidal area under the precision--recall curve.
+
+\subsection{Temporal Performance and Label Use}
+
+The pooled scores conceal substantial differences across days. Table~\ref{tab:daily-recall} reports attack recall for each post-bootstrap day. Replay detected 94.56\% of Tuesday's attacks and 86.76\% of Friday's, but its recall was 0.34\% on Wednesday and 0.01\% on Thursday. SSF's recall ranged from 89.37\% to 99.42\% across the four evaluation days. Figure~\ref{fig:chronological-recall} illustrates how
+attack recall changes throughout the evaluation stream.
+Static detection deteriorates as new attack families
+appear, while experience replay exhibits considerable
+variation, particularly during Wednesday and Thursday.
+In contrast, SSF and fresh retraining maintain substantially
+higher recall across these periods, demonstrating more
+consistent adaptation to the changing traffic distribution.
+
+\begin{table}[t]
+\caption{Attack Recall by Evaluation Day (\%)}
+\label{tab:daily-recall}
+\centering
+\footnotesize
+{\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrr}
+\toprule
+Day & Attacks & Static & Replay & SSF & Fresh \\
+\midrule
+Tuesday & 5,814 & 48.43 & 94.56 & 94.60 & 79.19 \\
+Wednesday & 177,521 & 0.00 & 0.34 & 90.73 & 92.39 \\
+Thursday & 73,904 & 0.23 & 0.01 & 89.37 & 90.09 \\
+Friday & 259,013 & $<0.01$ & 86.76 & 99.42 & 99.20 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    width=0.95\textwidth,
+    height=5.5cm,
+    bar width=14pt,
+    ymin=0,
+    ymax=105,
+    ylabel={Attack Recall (\%)},
+    xlabel={Evaluation Day (Chunk Range)},
+    symbolic x coords={Tue,Wed,Thu,Fri},
+    xtick=data,
+    xticklabels={
+        Tuesday (1--15),
+        Wednesday (16--40),
+        Thursday (41--59),
+        Friday (60--87)
+    },
+    ytick={0,25,50,75,100},
+    enlarge x limits=0.17,
+    ymajorgrids=true,
+    grid style={gray!20},
+    tick label style={font=\small},
+    label style={font=\small},
+    legend style={
+        at={(0.5,1.03)},
+        anchor=south,
+        legend columns=4,
+        draw=none,
+        font=\small
+    }
+]
+
+\addplot[fill=gray!65, draw=gray!90] coordinates {
+    (Tue,48.43) (Wed,0) (Thu,0.23) (Fri,0.000386)
+};
+
+\addplot[fill=blue!55, draw=blue!80!black] coordinates {
+    (Tue,94.56) (Wed,0.34) (Thu,0.01) (Fri,86.76)
+};
+
+\addplot[fill=teal!65, draw=teal!80!black] coordinates {
+    (Tue,94.60) (Wed,90.73) (Thu,89.37) (Fri,99.42)
+};
+
+\addplot[fill=orange!65, draw=orange!80!black] coordinates {
+    (Tue,79.19) (Wed,92.39) (Thu,90.09) (Fri,99.20)
+};
+
+\legend{Static,Experience Replay,SSF,Fresh Retraining}
+
+\end{axis}
+\end{tikzpicture}
+\caption{Pooled attack recall by evaluation day across
+the 87 chronological evaluation chunks. Recall is
+calculated over all attack-labeled flows within each day.}
+\label{fig:chronological-recall}
+\end{figure*}
+
+Replay, SSF, and fresh retraining each received 16,883 manually labeled incoming flows under the 1\% budget; static received none. The initial 411,624-flow labeled bootstrap is a separate cost. Replay and fresh retraining recorded no pseudo-labels, whereas SSF recorded 104,356 pseudo-label insertions. SSF declared drift on 83 of 87 chunks. Its wrapper used the authors' mask calculation on 53 chunks and a numerically stable local fallback on 34 chunks when an upstream mask became non-finite. The wrapper uses original SSF components but is not an unchanged invocation of the authors' full experiment.
+
+The comparison is limited to one seed, one incoming-label budget, one fixed threshold, and one short, scripted traffic stream. Equal maximum memory capacity and manual-label budgets do not make the methods identical: their selection policies, training sets, and pseudo-label use differ. SSF and fresh retraining share the same manually selected incoming examples, but their memory policies, initialization, and pseudo-label use differ. In particular, these results do not isolate the individual contribution of strategic selection, forgetting, or pseudo-labeling, and they do not demonstrate statistical significance across seeds or datasets.
+
+
+\subsection{Attack-Family Performance}
+
+Table~\ref{tab:family-recall} reports recall by attack family. Attempted variants are combined with their corresponding attack families, while infiltration-related port scanning is kept separate from other infiltration traffic. The static detector recognized 99.65\% of FTP-Patator flows but almost none of the unfamiliar attacks. Replay achieved high recall on FTP-Patator, SSH-Patator, DDoS, and port scanning, but detected very few denial-of-service flows from Wednesday and almost no infiltration or web attacks. SSF and fresh retraining performed well on the high-volume DoS Hulk, DDoS, and scanning families, but their recall was much lower on several less prevalent families, including web attacks and slower denial-of-service attacks. Thus, their high pooled recall does not imply uniformly effective detection across attack families.
+
+\begin{table}[t]
+\caption{Attack Recall by Family (\%)}
+\label{tab:family-recall}
+\centering
+\footnotesize
+{\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+Family & Attacks & Static & Replay & SSF & Fresh \\
+\midrule
+FTP-Patator & 2,826 & 99.65 & 99.65 & 99.65 & 99.65 \\
+SSH-Patator & 2,988 & 0.00 & 89.76 & 89.83 & 59.84 \\
+DoS GoldenEye & 7,647 & 0.00 & 0.00 & 63.89 & 80.84 \\
+DoS Hulk & 159,049 & 0.00 & 0.01 & 97.18 & 98.15 \\
+DoS Slowhttptest & 5,108 & 0.00 & 11.45 & 14.47 & 15.80 \\
+DoS Slowloris & 5,706 & 0.00 & 0.00 & 15.53 & 16.04 \\
+Heartbleed & 11 & 0.00 & 0.00 & 0.00 & 36.36 \\
+Web brute force & 1,365 & 0.00 & 0.00 & 19.93 & 21.39 \\
+Web SQL injection & 18 & 0.00 & 0.00 & 0.00 & 5.56 \\
+Web XSS & 673 & 0.00 & 0.00 & 52.15 & 53.94 \\
+Infiltration & 81 & 0.00 & 0.00 & 0.00 & 51.85 \\
+Infiltration scan & 71,767 & 0.23 & 0.01 & 91.16 & 91.80 \\
+Botnet & 4,803 & 0.00 & 20.84 & 86.43 & 74.72 \\
+DDoS & 95,144 & 0.00 & 99.94 & 99.87 & 99.96 \\
+Portscan & 159,066 & $<0.01$ & 80.86 & 99.55 & 99.48 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Reproduction of the Original SSF Implementation}
+
+Before extending SSF to CICIDS2017, we examined the
+authors' original implementation to understand its
+architecture, training procedure, and memory management
+strategy. The public implementation was inspected at
+commit \texttt{3f0678dc57aa}, and the NSL-KDD and
+UNSW-NB15 datasets were prepared using the supplied
+inputs. The project repository documents the original
+training commands, dataset checksums, configuration
+settings, and differences between the published paper
+and the released implementation.
+
+An initial reproduction attempt was conducted using
+the authors' original code. However, the available
+environment did not have an NVIDIA GPU, and the
+NSL-KDD evaluation path required CUDA. As a result,
+we could not complete the full training procedure.
+A zero-training-epoch test was executed to verify
+that the datasets and implementation could be loaded,
+but this did not produce meaningful classification
+results.
+
+Table~\ref{tab:repro} presents the accuracy and F1
+scores reported by Zhang et al. \cite{zhang2025ssf}.
+These values are included as reference targets rather
+than results reproduced by this project.
+
+\begin{table}[t]
+\caption{Original SSF Reference Scores and
+Reproduction Status}
+\label{tab:repro}
+\centering
+\footnotesize
+\begin{tabular}{lrrp{0.23\columnwidth}}
+\toprule
+Benchmark & Paper acc. & Paper F1 & This project \\
+\midrule
+NSL-KDD & 90.50\% & 91.90\% & Not completed \\
+UNSW-NB15 & 90.27\% & 91.40\% & Not completed \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Although the original benchmark reproduction remains
+incomplete, examining the authors' implementation
+provided the foundation for adapting SSF to the
+chronological CICIDS2017 experiment. The extension
+preserves the main ideas of strategic selection,
+forgetting, and memory-based updates while modifying
+the feature dimensions and prediction order to
+support our evaluation protocol.
+
+Because the original reproduction was not completed,
+we cannot determine whether the published accuracy
+and F1 scores can be independently reproduced.
+However, reproducing these benchmark scores is not
+the primary objective of this study. Instead, our
+focus is evaluating how the adapted method performs
+against static training and conventional experience
+replay when new attack families appear throughout a
+chronological network traffic stream.
+
+
+\section{Discussion}
+
+\subsection{Why the Early and Full-Stream Results Differ}
+
+At first, the results might appear contradictory. Static training achieves only 1.15\% F1 across the complete stream despite performing better on initially familiar traffic. The difference is explained in part by what the initial training period contains. The bootstrap has only FTP-Patator attacks, and the first five evaluation chunks contain that same family or entirely benign traffic. The model is therefore being tested on a familiar pattern. Later chunks introduce the additional attack families described in Section~\ref{sec:chronological-stream}.
+
+The arrival of these other categories provides a plausible explanation for why the fixed detector's recall collapses. The attack-family breakdown in Table~\ref{tab:family-recall} supports this interpretation: FTP-Patator accounted for 2,816 of the static detector's 2,985 true positives.
+
+The class balance also changes sharply. Only 0.28\% of the bootstrap is positive, while 30.58\% of the evaluation stream is positive. This can alter the score distribution, learned threshold behavior, and the consequences of missed attacks. Furthermore, Wednesday and Friday include periods where attack traffic dominates entire chunks. These changes are observable and affect the evaluation, but the attack schedule is scripted; they are not evidence of naturally evolving network behavior over a long deployment.
+
+\subsection{What the Adaptive Results Mean}
+
+Replay improved recall over the static detector, while SSF performed substantially better than replay on this stream. These methods use the same architecture, initial training set, nominal manual-label budget, and memory capacity, but select different examples and apply different updates. The comparison does not identify which SSF component explains the difference.
+
+The paired fresh-retraining baseline obtained slightly higher pooled recall and F1 than SSF, while SSF produced fewer false positives. Both used exactly the same 16,883 incoming manual labels, but fresh retraining used a FIFO manual-only buffer and newly initialized weights, whereas SSF used strategic memory management and pseudo-labels. Thus the results show that retraining a new model is competitive in this setting; they do not establish that preserving model weights or any particular SSF mechanism is responsible for the observed differences. The fresh run took approximately seven hours on the available computer, but comparable end-to-end timing and hardware measurements for all methods would be needed to assess computational efficiency fairly.
+
+\subsection{Threats to Validity}
+
+\textit{Construct validity.} The positive class combines all non-benign labels, including attempted attacks in the corrected release. This follows an explicit binary rule, but a different definition of malicious activity could change the results. Completed-flow features also assume that an entire connection has been observed before classification. The reported recall therefore does not translate directly into early warning or prevention effectiveness.
+
+\textit{Internal validity.} The initial training data contains very few attacks, all belonging to the same attack family. This is because the experiment uses the earliest available traffic to train the model while preserving chronological order. However, this makes it difficult to determine whether the poor performance of the static detector is caused by changes in network traffic over time or by its limited exposure to different attack types during training. Additional experiments with more attack families in the initial training data would help distinguish between these causes.
+
+Additionally, all models use a fixed classification threshold of 0.5, but we have not tested whether adjusting this threshold would improve their results. The recorded incoming manual-label totals exclude the much larger labeled bootstrap and do not by themselves measure annotation cost or computational efficiency.
+
+\textit{Dataset validity.} The corrected CICIDS2017 release fixes important problems in the original benchmark \cite{engelen2021troubleshooting,liu2022error}, but no corrected dataset is entirely free from artifacts. Repeated feature vectors, synthetic attack timing, capture conditions, and attempted labels may affect the observed performance. Sorting by actual timestamps prevents an obvious chronology mistake, but it does not guarantee that all measurements represent unseen real-world traffic.
+
+\textit{External validity.} The stream spans five weekdays in July 2017. It does not capture months of software changes, changing enterprise topology, adversarial adaptation, or analyst feedback delays. AnoShift illustrates why much longer distribution-shift benchmarks are useful \cite{dragoi2022anoshift}. This experiment should therefore be described as evidence of adaptation under short-term, attack-schedule-driven distribution shift, not as proof of resilience to long-term operational concept drift.
+
+\textit{Statistical and reproducibility validity.} Only one seed and one incoming-label budget are available for the completed full-stream comparison, so variability and statistical significance across seeds are unknown.
+
+\subsection{Next Experiments}
+
+Additional experiments should evaluate 0.1\% and 5\% labeling budgets and repeat the experiment using seeds 43--46. These tests would help determine whether the observed improvements remain consistent when fewer labels are available or when the models use different random initializations.
+
+Further analysis of the static and replay models at the chunk level could determine how quickly replay begins detecting new attack families. Evaluating different classification thresholds using only previously available labeled data would also help determine whether the static detector's low recall is partly caused by its fixed threshold of 0.5.
+
+Finally, a longer, independently collected network traffic dataset would be necessary to determine whether the observed benefits of continual learning also apply to gradual distribution changes over extended periods.
+
+\section{Conclusion}
+
+This paper evaluated intrusion detection on a chronologically corrected CICIDS2017 stream. The initial labeled prefix contained only one attack family, while later chunks introduced additional families. Under a single seed and a 1\% incoming-label budget, static training achieved 0.58\% attack recall and 1.15\% F1; replay achieved 44.71\% recall and 61.76\% F1; and the SSF adaptation achieved 94.94\% recall and 97.26\% F1. These findings show substantial benefits from adaptation for this stream, although the comparison does not isolate the individual mechanisms responsible.
+
+A fresh model trained after each chunk on a FIFO manual-label buffer achieved 95.33\% recall and 97.31\% F1 using the same incoming label selections as SSF. SSF had fewer false positives, while fresh retraining missed fewer attacks. The two methods differ in memory and pseudo-label policies as well as model initialization, so the comparison cannot attribute the difference solely to retraining. Multiple seeds, other budgets and thresholds, and longer independently collected traffic are needed before generalizing beyond this short, scripted dataset.
+
+\balance
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
