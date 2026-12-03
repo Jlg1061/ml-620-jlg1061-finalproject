@@ -9,6 +9,6 @@ I have disclosed the substantive use of generative AI in the report's
 “Disclosure of Generative AI Use” appendix. AI assistance does not change my
 responsibility for the work submitted under my name.
 
-Signature: ________________________________________
+Signature:  Jose Luis Gonzalez Paniagua
 
-Date: _____________________________________________
+Date: December 2, 2026
