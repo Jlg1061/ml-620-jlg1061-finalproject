@@ -101,7 +101,6 @@ isolate a single causal mechanism. See `cicids2017-12h-design.md`,
 `author-ssf-wrapper.md`, and `paired-fresh-retraining.md`.
 
 The completed reference summary is in `report/data/cicids2017-12h-summary.json`.
-The LaTeX paper files are drafts; sections outside the replaced results still
-describe the earlier configuration, and the original stream figure is not
-included. Update the paper deliberately rather than treating the draft as a
-consistent final report.
+The current paper source is `report/report.tex`; build instructions and the
+archived evidence inventory are in `report/README.md`. Any revision should be
+checked against the archived summaries and the completed run evidence.

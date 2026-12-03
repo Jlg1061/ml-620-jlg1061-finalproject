@@ -7,7 +7,7 @@ Last verified: 2026-11-06.
 - Paper: Xinchen Zhang et al., “Continual Learning with Strategic Selection and Forgetting for Network
   Intrusion Detection,” *IEEE INFOCOM 2025*, pp. 1–10,
   [DOI 10.1109/INFOCOM55648.2025.11044615](https://doi.org/10.1109/INFOCOM55648.2025.11044615).
-- Open manuscript: [arXiv:2412.16264v4](https://arxiv.org/abs/2412.16264), dated 2025-07-02.
+- Open preprint version: [arXiv:2412.16264v4](https://arxiv.org/abs/2412.16264), dated 2025-07-02.
 - Authors’ implementation:
   [xinchen930/SSF-Strategic-Selection-and-Forgetting](https://github.com/xinchen930/SSF-Strategic-Selection-and-Forgetting).
 - Inspected revision: commit `3f0678dc57aa0941840677875917ab6dcb3be8f0` on `main`, committed
@@ -136,4 +136,3 @@ Counts below exclude each CSV header and match the paper’s official split coun
 | `NSL_pre_data/PKDDTest+.csv` | 22,544 | `b7228e02b85449b8392a80d428409e41b734964031b4862a9fb0114402f0a6c8` |
 | `UNSW_pre_data/UNSWTrain.csv` | 175,341 | `ccde5f25af172b8e7ee8312f369337e6924d2d5362e470514d2ec653a79dfed4` |
 | `UNSW_pre_data/UNSWTest.csv` | 82,332 | `84261c69241ff2f8be6fab0eeaf9216c7a73ceb0549a43e2d05893938f560cba` |
-

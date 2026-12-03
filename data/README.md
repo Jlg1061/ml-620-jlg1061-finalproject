@@ -27,7 +27,7 @@ original archive/file names and record the retrieval date plus SHA-256 in a loca
 tracks only instructions, source URLs, pinned revision, row counts, and checksums needed to verify the authors’
 processed copies.
 
-## Planned extension dataset
+## Chronological extension dataset
 
 - **CICIDS2017:** the chronological experiment uses the timestamped corrected release documented in
   [docs/cicids2017-experiment.md](../docs/cicids2017-experiment.md). The original labeled-flow release has
@@ -41,4 +41,3 @@ timestamps and day boundaries; do not shuffle before creating chronological spli
 The exact CICIDS2017 corrected-release URL, SHA-256 values, extraction layout, and expected row counts are
 recorded in [the CICIDS2017 experiment audit](../docs/cicids2017-experiment.md). Build the tracked chunk audit
 and ignored run summary with the command in [the stream protocol](../docs/cicids2017-stream-protocol.md).
-

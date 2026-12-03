@@ -79,9 +79,7 @@ does not isolate the effect of model reinitialization alone. Details are in the
 - `report/`: completed paper source, reconstructed build inputs, and archived
   experiment evidence. See [paper build notes](report/README.md).
 - `data/`, `third_party/`, `results/`: local inputs and outputs, ignored by Git.
-- `checkpoints/ssf-seed42-20261108/`: an older paused checkpoint snapshot in
-  Git LFS; it is not the completed 12-hour experiment. It contains transformed
-  flow features and labels and is not required for a fresh reproduction.
 
-The exact original-author NSL-KDD/UNSW-NB15 reproduction and the other planned
-budgets/seeds are not completed. Do not present them as results of `make reproduce`.
+The exact original-author NSL-KDD/UNSW-NB15 reproduction and additional
+budget/seed configurations are outside the scope of the completed CICIDS2017
+comparison. Do not present them as results of `make reproduce`.

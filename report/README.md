@@ -1,31 +1,25 @@
-# Paper and results
+# Paper and archived results
 
-`paper-completed-results.tex` is the full source supplied for the completed
-four-method paper. `paper-results-updated.tex` and
-`results-section-replacement.tex` are earlier drafts; use the completed source
-for the current paper. `Final620-reference.pdf` is the matching PDF found in
-Downloads, retained as a reference for comparison; its abstract and reported
-results match the completed source. Byte-identical reconstruction of the
-original PDF has not been established.
+`report.tex` is the current source for the completed four-method CICIDS2017
+paper. `Final620-reference.pdf` is retained as a comparison copy. The current
+source and archived metrics describe the completed single-seed chronological
+comparison and paired fresh-retraining baseline.
 
-The original `.bib` and figure source were unavailable. `references.bib` was
-reconstructed from the reference list in that PDF, and
-`figures/chunk_attack_share.pdf` was cropped from the PDF's vector figure. They
-are usable build inputs, not claimed to be the original files. Bibliographic
-formatting and page layout may differ from the reference PDF.
+`references.bib` and `figures/chunk_attack_share.pdf` are reconstructed build
+inputs from the available reference material; they are not claimed to be the
+original authoring files.
 
 With a LaTeX distribution containing IEEEtran, BibTeX, and latexmk installed,
 build from the `report/` directory:
 
 ```sh
-latexmk -pdf paper-completed-results.tex
+latexmk -pdf report.tex
 ```
 
-Alternatively run `pdflatex paper-completed-results`, then
-`bibtex paper-completed-results`, then `pdflatex paper-completed-results`
+Alternatively run `pdflatex report`, then `bibtex report`, then `pdflatex report`
 twice. The desktop LaTeX editor can also compile the source in place.
 
-`data/fresh-retrain-evidence/` contains the original completed run's summary,
+`data/fresh-retrain-evidence/` contains the completed run's summary,
 logs, environment, source snapshot, per-chunk metrics and label ledgers, plus
 compressed selected-row identities and predictions for fresh retraining and
 SSF. The paired summary uses the same 16,883 manually selected incoming flows
@@ -37,4 +31,3 @@ From the repository root, prepare inputs with `make reproduce-check` and run
 all 87 selection files, join both sets of predictions to the dataset, and
 recalculate the published pooled, daily, and attack-family summary. This checks
 the archived results; `make reproduce` runs the experiments again.
-

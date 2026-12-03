@@ -64,7 +64,7 @@ model input. No sequence will be inferred from raw row order.
 
 ## Quality audit
 
-| Check | Finding | Planned handling |
+| Check | Finding | Handling |
 |---|---|---|
 | Missing values | None in the downloaded release | No blanket missing-value row drop is justified. |
 | Invalid numeric text | None in the 82 proposed numerical/model features | Reject a future input whose audit differs. |
@@ -124,7 +124,7 @@ There are 1,582,566 benign (75.361%) and 517,410 attack (24.639%) flows under th
 
 ## Common feature contract
 
-All methods—static model, experience replay, and SSF—will receive exactly the same 82 retained CICFlowMeter
+All methods—static model, experience replay, and SSF—use exactly the same 82 retained CICFlowMeter
 features. `Protocol` is retained as a generic transport-flow descriptor; it is available from the flow itself.
 
 Excluded columns are:
@@ -142,4 +142,3 @@ active/idle, bulk, subflow, and TCP-window statistics. Many—including total du
 and active/idle summaries—are known only after the final packet. Therefore this study is **completed-flow
 detection**, not detection at flow start or early packet-level intrusion prevention. This availability constraint
 will be stated wherever results are reported.
-
